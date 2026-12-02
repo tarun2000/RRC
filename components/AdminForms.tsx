@@ -1,7 +1,8 @@
 "use client";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
-import { deleteActivity, deleteAthlete, login, saveActivity, saveAthlete, type FormState } from "@/app/admin/actions";
-import { SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, type Sport } from "@/lib/challenges";
+import { deleteActivity, deleteAthlete, login, saveActivity, saveAthlete, saveSplit, type FormState } from "@/app/admin/actions";
+import { SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, prizes, type Sport } from "@/lib/challenges";
+import { checkSplit, type Split } from "@/lib/winnings";
 
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
 /** Submits without React's automatic reset, so a validation error never wipes what was typed. */
@@ -105,6 +106,39 @@ export function DeleteButton({ kind, id, what, label = "Delete" }: { kind: keyof
     <form action={DELETES[kind]} onSubmit={(e) => { if (!confirm(`${label} ${what}? This can't be undone.`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
       <button className="txt del" aria-label={`${label} ${what}`}>{label}</button>
+    </form>
+  );
+}
+
+export function SplitForm({ board, split, pool, start }: { board: "short" | "main"; split: Split; pool: number; start: Split }) {
+  const { state, pending, onSubmit } = useForm(saveSplit);
+  const flat = (s: Split) => (board === "main" ? [...s.shares, s.weeklyShare] : [...s.shares]).map(String);
+  const [v, setV] = useState(flat(split));
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => setDirty(false), [state]);
+  const set = (next: string[]) => { setV(next); setDirty(true); };
+  const problem = checkSplit(v);
+  const sum = v.reduce((a, x) => a + (Number(x) || 0), 0);
+  const out = problem ? null : prizes({ shares: v.slice(0, 3).map(Number), weeklyShare: Number(v[3] ?? 0) }, pool);
+  const worth = (i: number) => !out ? "" : i < 3 ? `₹${out.places[i]}`
+    : out.weekly.length ? `₹${out.weekly.reduce((a, b) => a + b, 0)} in all, about ₹${Math.round(out.weekly.reduce((a, b) => a + b, 0) / out.weekly.length)} a week` : "₹0";
+  return (
+    <form className="form splitform" method="post" onSubmit={onSubmit}>
+      <input type="hidden" name="board" value={board} />
+      {(["first", "second", "third", "weekly"] as const).slice(0, v.length).map((n, i) => (
+        <label key={n} className="pct">
+          <span>{["First place", "Second place", "Third place", "Weekly reserve, all weeks"][i]}</span>
+          <span><input name={n} inputMode="numeric" maxLength={3} autoComplete="off" required value={v[i]}
+            onChange={(e) => set(v.map((x, j) => (j === i ? e.target.value : x)))} />%</span>
+          <small>{worth(i)}</small>
+        </label>
+      ))}
+      <p className={`msg ${problem ? "err" : "ok"}`} role="status">{problem ?? `Total ${sum}% of ₹${pool}`}</p>
+      {!dirty && <Msg state={state} />}
+      <div className="photo">
+        <button className="btn" disabled={pending || !!problem || !dirty}>Save split</button>
+        {flat(start).join() !== v.join() && <button type="button" className="txt" onClick={() => set(flat(start))}>Use the original {flat(start).join(" / ")}</button>}
+      </div>
     </form>
   );
 }

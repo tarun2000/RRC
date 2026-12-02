@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
-import { WEIGHT, rank, todayIST, weeklyResults, type BoardId, type Sport } from "./challenges";
+import { CHALLENGES, WEIGHT, rank, todayIST, weeklyResults, type BoardId, type Sport } from "./challenges";
+import type { Splits } from "./winnings";
 
 export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; paidShort: boolean; paidMain: boolean; photo: string | null; logged: number };
 export type Activity = {
@@ -56,7 +57,17 @@ export async function listActivities(
   }));
 }
 
-export async function getWeeklyResults() {
+export async function getSplits(): Promise<Splits> {
+  const out: Splits = { short: CHALLENGES.short, main: CHALLENGES.main };
+  const { rows } = await (await db()).execute("SELECT * FROM prize_split");
+  for (const r of rows) {
+    out[r.board as "short" | "main"] = { shares: [Number(r.first), Number(r.second), Number(r.third)], weeklyShare: Number(r.weekly) };
+  }
+  return out;
+}
+
+/** Weeks that ended before `before`; pass a later day to include the week in progress. */
+export async function getWeeklyResults(before = todayIST()) {
   const c = await db();
   const [athletes, sums, fixed] = await Promise.all([
     listAthletes(),
@@ -73,7 +84,7 @@ export async function getWeeklyResults() {
   };
   const entrants = athletes.filter((a) => a.inMain && a.paidMain);
   const name = new Map(athletes.map((a) => [a.id, a.name]));
-  const results = weeklyResults(todayIST(), times, new Set(entrants.map((a) => a.id)),
+  const results = weeklyResults(before, times, new Set(entrants.map((a) => a.id)),
     new Map(fixed.rows.map((r) => [String(r.week_start), String(r.athlete_id)])));
   return { results, name, entrants };
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { logout } from "@/app/admin/actions";
 import { Logo } from "./Logo";
-const LINKS = [["/admin", "Activities"], ["/admin/athletes", "Athletes"], ["/admin/weeks", "Weekly winners"]] as const;
+const LINKS = [["/admin", "Activities"], ["/admin/athletes", "Athletes"], ["/admin/weeks", "Weekly winners"], ["/admin/prizes", "Prizes"]] as const;
 export function AdminBar({ at }: { at: string }) {
   return (
     <header className="bar">

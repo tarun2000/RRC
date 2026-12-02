@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { checkSplit } from "@/lib/winnings";
 import { checkLogin, endSession, requireAdmin, startSession } from "@/lib/auth";
 import { WEEKS, SEASON_END, SEASON_START, SPORTS, fmtDate, fmtDuration, isDate, todayIST, type Sport } from "@/lib/challenges";
 
@@ -173,4 +174,21 @@ export async function reopenWeek(f: FormData) {
   await requireAdmin();
   await (await db()).execute({ sql: "DELETE FROM weekly_winners WHERE week_start = ?", args: [str(f, "week")] });
   refresh();
+}
+
+export async function saveSplit(_: FormState, f: FormData): Promise<FormState> {
+  await requireAdmin();
+  const board = str(f, "board");
+  if (board !== "short" && board !== "main") return { error: "Pick a challenge." };
+  const values = ["first", "second", "third"].map((k) => str(f, k));
+  values.push(board === "main" ? str(f, "weekly") : "0"); // only the main challenge keeps a weekly reserve
+  const error = checkSplit(values);
+  if (error) return { error };
+  await (await db()).execute({
+    sql: `INSERT INTO prize_split (board, first, second, third, weekly) VALUES (?,?,?,?,?)
+          ON CONFLICT (board) DO UPDATE SET first = excluded.first, second = excluded.second, third = excluded.third, weekly = excluded.weekly`,
+    args: [board, ...values.map(Number)],
+  });
+  refresh();
+  return { ok: "Saved. Prizes now use these percentages.", at: Date.now() };
 }

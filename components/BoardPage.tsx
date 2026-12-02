@@ -2,15 +2,15 @@ import Link from "next/link";
 import { Crown } from "./Crown";
 import { Logo } from "./Logo";
 import { Track } from "./Track";
-import { getBoard, getWeeklyResults, listActivities } from "@/lib/data";
+import { getBoard, getSplits, getWeeklyResults, listActivities } from "@/lib/data";
 import {
   CHALLENGES, GRACE_DAYS, SEASON_START, WEIGHT, addDays, counted, prizes, SPORT_LABEL, daysBetween, fmtDate, fmtDuration, isDate, phaseOf,
   todayIST, weekOf, type BoardId,
 } from "@/lib/challenges";
 
-const TABS = [["weekly", "/weekly", "Weekly"], ["short", "/short", "TSW25K"], ["main", "/", "Mumbai Marathon"], ["stats", "/stats", "Stats"], ["rivals", "/rivals", "Rivals"]] as const;
+const TABS = [["weekly", "/weekly", "Weekly"], ["short", "/short", "TSW25K"], ["main", "/", "Mumbai Marathon"], ["stats", "/stats", "Stats"], ["rivals", "/rivals", "Rivals"], ["winnings", "/winnings", "Winnings"]] as const;
 
-export function Nav({ active }: { active?: BoardId | "stats" | "rivals" }) {
+export function Nav({ active }: { active?: BoardId | "stats" | "rivals" | "winnings" }) {
   return (
     <header className="nav">
       <Link href="/" aria-label="RRC home"><Logo /></Link>
@@ -29,16 +29,16 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
   const c = board === "weekly" ? null : CHALLENGES[board];
   const { start, end } = c ?? week;
   const phase = phaseOf(start, end, today);
-  const [rows, recent, weekly, mainRows] = await Promise.all([
+  const [rows, recent, weekly, mainRows, splits] = await Promise.all([
     getBoard(board, start, end), listActivities({ start, end, limit: 12 }),
-    board === "weekly" ? getWeeklyResults() : null, board === "weekly" ? getBoard("main", SEASON_START, SEASON_START) : null,
+    board === "weekly" ? getWeeklyResults() : null, board === "weekly" ? getBoard("main", SEASON_START, SEASON_START) : null, getSplits(),
   ]);
   const entrants = rows.filter((r) => r.entered);
   const started = rows.filter((r) => r.seconds > 0);
   const winners = started.filter((r) => r.rank === 1);
   const pool = c ? c.fee * rows.filter((r) => r.paid).length : 0;
-  const prize = c && prizes(c, pool);
-  const weekPrize = mainRows ? prizes(CHALLENGES.main, CHALLENGES.main.fee * mainRows.filter((r) => r.paid).length).weekly : [];
+  const prize = c && prizes(splits[c.id], pool);
+  const weekPrize = mainRows ? prizes(splits.main, CHALLENGES.main.fee * mainRows.filter((r) => r.paid).length).weekly : [];
   const settled = phase === "over" && (!c || today > addDays(end, GRACE_DAYS));
   const result = weekly?.results.find((r) => r.start === start);
   // Challenges crown whoever is first right now; weeks crown the winner once the week is over.
@@ -61,7 +61,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
             {c
               ? phase === "over" ? (settled ? `Closed on ${fmtDate(end)}.` : `Ended ${fmtDate(end)}. Late entries are still being added until ${fmtDate(addDays(end, GRACE_DAYS))}.`)
                 : `Most counted activity time by ${fmtDate(end)} wins. The ${c.race} is the next day.`
-              : `${fmtDate(start, true)} to ${fmtDate(end, true)}. The most time by a paid main entrant who hasn’t won a week yet takes ₹${weekPrize[week.number - 1]}.`}
+              : `${fmtDate(start, true)} to ${fmtDate(end, true)}. The most time by a paid main entrant who hasn’t won a week yet takes ₹${weekPrize[week.number - 1] ?? 0}.`}
           </p>
           <dl className="stats">
             <div>
@@ -92,6 +92,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
               {prize.places.map((p, i) => <div key={i}><dd>₹{p}</dd><dt>{["first", "second", "third"][i]} place</dt></div>)}
               {prize.weekly.length > 0 && <div><dd>₹{prize.weekly.reduce((a, b) => a + b, 0)}</dd><dt>across {prize.weekly.length} weekly wins</dt></div>}
             </dl>
+            <p className="weeks"><Link href="/winnings">See who has won what</Link></p>
           </section>
         )}
         {weekly && weekly.results.length > 0 && (
@@ -102,7 +103,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
                 <li key={r.start}>
                   <Link href={`/weekly?week=${r.start}`}>{fmtDate(r.start)} to {fmtDate(r.end)}</Link>
                   <span><b>{r.winner ? weekly.name.get(r.winner) ?? "Unknown" : r.tied.length ? `Tied: ${r.tied.map((t) => weekly.name.get(t)).join(", ")}` : "No eligible winner"}{r.winner && <Crown />}</b>{r.winner && !r.confirmed && <small> not confirmed yet</small>}</span>
-                  <b>₹{weekPrize[r.number - 1]}</b>
+                  <b>₹{weekPrize[r.number - 1] ?? 0}</b>
                 </li>
               ))}
             </ul>
@@ -130,8 +131,8 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
             <dt>Counts</dt><dd>Running and football at 100%, swimming at 150%, cycling at 50% (Bakra bhai, you’re officially included).</dd>
             <dt>Doesn’t</dt><dd>Walking. Don’t even ask.</dd>
             <dt>To be counted</dt><dd>Share your Strava activity in the WhatsApp group. An admin adds it here.</dd>
-            <dt>Short challenge</dt><dd>₹20 in. {fmtDate(CHALLENGES.short.start)} to {fmtDate(CHALLENGES.short.end)}. The top three split the pool {CHALLENGES.short.shares.join(" / ")}%.</dd>
-            <dt>Main challenge</dt><dd>₹101 in. {fmtDate(CHALLENGES.main.start)} to {fmtDate(CHALLENGES.main.end)}. The top three get {CHALLENGES.main.shares.join(" / ")}% and {CHALLENGES.main.weeklyShare}% goes to weekly winners.</dd>
+            <dt>Short challenge</dt><dd>₹20 in. {fmtDate(CHALLENGES.short.start)} to {fmtDate(CHALLENGES.short.end)}. The top three split the pool {splits.short.shares.join(" / ")}%.</dd>
+            <dt>Main challenge</dt><dd>₹101 in. {fmtDate(CHALLENGES.main.start)} to {fmtDate(CHALLENGES.main.end)}. The top three get {splits.main.shares.join(" / ")}% and {splits.main.weeklyShare}% goes to weekly winners.</dd>
             <dt>Weekly prize</dt><dd>For paid main entrants. One win each, so the next best takes it if the leader has already won.</dd>
             <dt>Deadline</dt><dd>Send your activity by 23:59 IST on the last day. Admins can add it for {GRACE_DAYS * 24} hours after that. Admins decide ties.</dd>
           </dl>
