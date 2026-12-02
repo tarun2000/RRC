@@ -164,7 +164,8 @@ export async function confirmWeek(f: FormData) {
   await (await db()).execute({
     sql: `INSERT INTO weekly_winners SELECT ?, id FROM athletes
           WHERE id = ? AND in_main = 1 AND paid_main = 1
-            AND NOT EXISTS (SELECT 1 FROM weekly_winners WHERE athlete_id = ? AND week_start <> ?)
+            AND (EXISTS (SELECT 1 FROM settings WHERE key = 'repeat_weekly_wins' AND value = '1')
+              OR NOT EXISTS (SELECT 1 FROM weekly_winners WHERE athlete_id = ? AND week_start <> ?))
           ON CONFLICT (week_start) DO UPDATE SET athlete_id = excluded.athlete_id`,
     args: [week.start, athlete, athlete, week.start],
   });
@@ -191,4 +192,13 @@ export async function saveSplit(_: FormState, f: FormData): Promise<FormState> {
   });
   refresh();
   return { ok: "Saved. Prizes now use these percentages.", at: Date.now() };
+}
+
+export async function setRepeatWins(allow: boolean) {
+  await requireAdmin();
+  await (await db()).execute({
+    sql: "INSERT INTO settings VALUES ('repeat_weekly_wins', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    args: [allow === true ? "1" : "0"],
+  });
+  refresh();
 }

@@ -89,7 +89,7 @@ function Row({ r, lead, crown }: { r: BoardRow; lead: number; crown?: string }) 
       <Avatar name={r.name} photo={r.photo} />
       <span className="who">
         <b><span>{r.name}</span>{crown && <Crown label={crown} />}</b>
-        <small>{!r.paid ? `${r.entered ? "Fee pending" : "Not entered"}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
+        <small>{r.wonWeek ? `Won week ${r.wonWeek}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : !r.paid ? `${r.entered ? "Fee pending" : "Not entered"}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
       </span>
       <span className="time">
         <b>{fmtDuration(r.seconds)}</b>

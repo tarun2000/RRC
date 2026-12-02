@@ -22,6 +22,15 @@ test("weekly winners: paid only, one win each, ties wait, confirmed is final", (
   const k = weeklyResults("2026-12-08", t, new Set(["a", "b", "c"]), new Map([["2026-11-23", "b"]]));
   assert.deepEqual(k.map((w) => w.winner), ["a", "b", "c"]);
 });
+test("repeat weekly wins can be allowed; otherwise earlier winners are barred", () => {
+  const t = () => new Map([["a", 9], ["b", 8], ["c", 7]]);
+  const run = (repeat: boolean, fixed: [string, string][] = []) => weeklyResults("2026-12-08", t, new Set(["a", "b", "c"]), new Map(fixed), repeat);
+  assert.deepEqual(run(true).map((w) => [w.winner, w.barred.size]), [["a", 0], ["a", 0], ["a", 0]]);
+  assert.deepEqual(run(false).map((w) => [w.winner, [...w.barred]]), [["a", []], ["b", [["a", 1]]], ["c", [["a", 1], ["b", 2]]]]);
+  // A later confirmed week bars nobody from an earlier confirmed one, and two confirmed wins both stand.
+  const k = run(false, [["2026-11-14", "a"], ["2026-11-23", "a"]]);
+  assert.deepEqual(k.map((w) => [w.winner, [...w.barred.keys()]]), [["a", []], ["a", []], ["b", ["a"]]]);
+});
 test("the last day counts, the next does not", () => {
   const { start, end } = CHALLENGES.short;
   assert.equal(phaseOf(start, end, "2026-12-19"), "live");

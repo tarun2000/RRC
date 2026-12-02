@@ -15,6 +15,7 @@ const SCHEMA = [
      date TEXT NOT NULL, seconds INTEGER NOT NULL CHECK (seconds BETWEEN 1 AND 86400),
      link TEXT, created_by TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS weekly_winners (week_start TEXT PRIMARY KEY, athlete_id TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   // Percentages set by an admin; a challenge without a row uses the defaults in challenges.ts.
   `CREATE TABLE IF NOT EXISTS prize_split (
      board TEXT PRIMARY KEY CHECK (board IN ('short','main')),

@@ -1,4 +1,5 @@
 import { AdminBar } from "@/components/AdminBar";
+import { RepeatToggle } from "@/components/RepeatToggle";
 import { confirmWeek, reopenWeek } from "../actions";
 import { requireAdmin } from "@/lib/auth";
 import { getWeeklyResults } from "@/lib/data";
@@ -6,14 +7,15 @@ import { fmtDate } from "@/lib/challenges";
 
 export default async function Page() {
   await requireAdmin();
-  const { results, name, entrants } = await getWeeklyResults();
-  const taken = new Set(results.filter((r) => r.confirmed).map((r) => r.winner));
+  const { results, name, entrants, repeat } = await getWeeklyResults();
+  const taken = new Set(repeat ? [] : results.filter((r) => r.confirmed).map((r) => r.winner));
   return (
     <>
       <AdminBar at="/admin/weeks" />
       <main className="wrap">
         <h1>Weekly winners</h1>
-        <p style={{ marginBottom: 20 }}>Until you confirm a week, its winner follows the current times. Only paid Mumbai Marathon entrants can win, once each. For a tie, pick who wins.</p>
+        <p style={{ marginBottom: 20 }}>Until you confirm a week, its winner follows the current times. Only paid Mumbai Marathon entrants can win. For a tie, pick who wins.</p>
+        <RepeatToggle on={repeat} />
         {results.length === 0 && <p>No week has finished yet.</p>}
         <ul className="list">
           {results.map((r) => (

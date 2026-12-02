@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { CHALLENGES, WEIGHT, rank, todayIST, weeklyResults, type BoardId, type Sport } from "./challenges";
+import { CHALLENGES, WEIGHT, addDays, rank, todayIST, weeklyResults, type BoardId, type Sport } from "./challenges";
 import type { Splits } from "./winnings";
 
 export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; paidShort: boolean; paidMain: boolean; photo: string | null; logged: number };
@@ -14,6 +14,9 @@ const COUNTED = `x.seconds * (CASE x.sport ${Object.entries(WEIGHT).map(([s, w])
 
 /** Everyone, including people who haven't paid or entered; see `rank` for how they are placed. */
 export async function getBoard(board: BoardId, start: string, end: string) {
+  // Weekly: earlier winners keep their place in the list but hold no position, unless repeat wins are allowed.
+  const barred = board === "weekly" && start <= todayIST()
+    ? (await getWeeklyResults(addDays(end, 1))).results.find((w) => w.start === start)?.barred : undefined;
   const { rows } = await (await db()).execute({
     sql: `SELECT a.id, a.name, a.in_short, a.in_main, a.paid_short, a.paid_main, p.id AS photo, COALESCE(SUM(${COUNTED}), 0) AS points, COUNT(x.id) AS count
           FROM athletes a LEFT JOIN photos p ON p.athlete_id = a.id
@@ -24,7 +27,8 @@ export async function getBoard(board: BoardId, start: string, end: string) {
   return rank(rows.map((r) => ({
     id: String(r.id), name: String(r.name), photo: r.photo ? String(r.photo) : null, seconds: Math.round(Number(r.points) / 100), count: Number(r.count),
     entered: board === "weekly" || !!(board === "short" ? r.in_short : r.in_main),
-    paid: board === "weekly" || !!(board === "short" ? r.paid_short : r.paid_main),
+    paid: board === "weekly" ? !barred?.has(String(r.id)) : !!(board === "short" ? r.paid_short : r.paid_main),
+    wonWeek: barred?.get(String(r.id)) ?? null,
   })));
 }
 export type BoardRow = Awaited<ReturnType<typeof getBoard>>[number];
@@ -66,13 +70,19 @@ export async function getSplits(): Promise<Splits> {
   return out;
 }
 
+export async function getRepeatWins() {
+  const { rows } = await (await db()).execute("SELECT value FROM settings WHERE key = 'repeat_weekly_wins'");
+  return rows[0]?.value === "1";
+}
+
 /** Weeks that ended before `before`; pass a later day to include the week in progress. */
 export async function getWeeklyResults(before = todayIST()) {
   const c = await db();
-  const [athletes, sums, fixed] = await Promise.all([
+  const [athletes, sums, fixed, repeat] = await Promise.all([
     listAthletes(),
     c.execute(`SELECT x.athlete_id AS id, x.date AS date, SUM(${COUNTED}) AS points FROM activities x GROUP BY x.athlete_id, x.date`),
     c.execute("SELECT * FROM weekly_winners"),
+    getRepeatWins(),
   ]);
   const times = (start: string, end: string) => {
     const m = new Map<string, number>();
@@ -85,6 +95,6 @@ export async function getWeeklyResults(before = todayIST()) {
   const entrants = athletes.filter((a) => a.inMain && a.paidMain);
   const name = new Map(athletes.map((a) => [a.id, a.name]));
   const results = weeklyResults(before, times, new Set(entrants.map((a) => a.id)),
-    new Map(fixed.rows.map((r) => [String(r.week_start), String(r.athlete_id)])));
-  return { results, name, entrants };
+    new Map(fixed.rows.map((r) => [String(r.week_start), String(r.athlete_id)])), repeat);
+  return { results, name, entrants, repeat };
 }

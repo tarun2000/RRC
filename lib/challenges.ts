@@ -79,24 +79,35 @@ export function prizes(c: { shares: readonly number[]; weeklyShare: number }, po
 
 export type WeekResult = {
   number: number; start: string; end: string; winner: string | null; tied: string[]; confirmed: boolean;
+  /** Already won another week, so out of the running for this one: athlete id to the week they won. */
+  barred: Map<string, number>;
 };
 /**
- * Finished weeks in order. Only paid main entrants can win, once each. A confirmed winner is final;
+ * Finished weeks in order. Only paid main entrants can win, once each unless `repeat`. A confirmed winner is final;
  * everything else is worked out from current times, and ties wait for the admin.
  */
 export function weeklyResults(
   today: string, times: (start: string, end: string) => Map<string, number>,
-  eligible: Set<string>, confirmed: Map<string, string>,
+  eligible: Set<string>, confirmed: Map<string, string>, repeat = false,
 ): WeekResult[] {
-  const won = new Set(confirmed.values());
+  const won = new Map(WEEKS.filter((w) => confirmed.has(w.start)).map((w) => [confirmed.get(w.start)!, w.number]));
+  const before = new Map<string, number>(); // winners of the weeks already walked through
   return WEEKS.filter((w) => w.end < today).map((w) => {
     const fixed = confirmed.get(w.start);
-    if (fixed) return { ...w, winner: fixed, tied: [], confirmed: true };
-    const rows = [...times(w.start, w.end)].filter(([id, s]) => s > 0 && eligible.has(id) && !won.has(id));
+    if (fixed) {
+      const barred = new Map(repeat ? [] : [...before].filter(([id]) => id !== fixed));
+      before.set(fixed, w.number);
+      return { ...w, winner: fixed, tied: [], confirmed: true, barred };
+    }
+    const barred = new Map(repeat ? [] : won);
+    const rows = [...times(w.start, w.end)].filter(([id, s]) => s > 0 && eligible.has(id) && !barred.has(id));
     const best = Math.max(0, ...rows.map(([, s]) => s));
     const top = rows.filter(([, s]) => s === best).map(([id]) => id);
-    if (top.length === 1) won.add(top[0]);
-    return { ...w, winner: top.length === 1 ? top[0] : null, tied: top.length > 1 ? top : [], confirmed: false };
+    if (top.length === 1) {
+      won.set(top[0], w.number);
+      before.set(top[0], w.number);
+    }
+    return { ...w, winner: top.length === 1 ? top[0] : null, tied: top.length > 1 ? top : [], confirmed: false, barred };
   });
 }
 export type Phase = "upcoming" | "live" | "over";

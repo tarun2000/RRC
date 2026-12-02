@@ -6,7 +6,7 @@ import { checkSplit, winnings, type Splits } from "../lib/winnings.ts";
 const splits: Splits = { short: CHALLENGES.short, main: CHALLENGES.main };
 const row = (id: string, seconds: number, paid = true) => ({ id, seconds, paid });
 const main = [row("a", 90), row("b", 80), row("c", 70), row("d", 0), row("x", 100, false), row("e", 0), row("f", 0), row("g", 0), row("h", 0)]; // 8 paid, 808
-const wk = (i: number, o: Partial<WeekResult>): WeekResult => ({ ...WEEKS[i], winner: null, tied: [], confirmed: false, ...o });
+const wk = (i: number, o: Partial<WeekResult>): WeekResult => ({ ...WEEKS[i], winner: null, tied: [], confirmed: false, barred: new Map(), ...o });
 const of = (r: ReturnType<typeof winnings>, id: string) => { const p = r.people.find((x) => x.id === id); return p && [p.banked, p.inPlay]; };
 
 test("leading is in play, a confirmed week is banked, unpaid get nothing", () => {
