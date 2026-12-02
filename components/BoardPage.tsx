@@ -48,7 +48,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
 
   return (
     <main className="board" data-board={board}>
-      <Track key={`${board}-${start}`} rows={rows} winners={crowned} crown={c && !settled ? "Leader" : "Winner"}>
+      <Track chase={!!c} key={`${board}-${start}`} rows={rows} winners={crowned} crown={c && !settled ? "Leader" : "Winner"}>
         <Nav active={board} />
         <div className="title">
           <h1>{c ? c.name : `Week ${week.number} of ${week.total}`}</h1>

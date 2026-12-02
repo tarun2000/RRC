@@ -11,7 +11,7 @@ const ROW = 66;
 const START_X = 488;
 const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; winners: string[]; crown: string; children: ReactNode }) {
+export function Track({ rows, winners, crown, chase, children }: { rows: BoardRow[]; chase: boolean; winners: string[]; crown: string; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
   const hero = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; top: number } | null>(null);
@@ -41,7 +41,6 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const lead = Math.max(0, ...rows.filter((r) => r.paid).map((r) => r.seconds));
   const longest = rows[0]?.seconds ?? 0; // may belong to someone unpaid
   const label = (r: BoardRow) => (winners.includes(r.id) ? crown : undefined);
   const onTrack = rows.slice(0, LANES);
@@ -63,7 +62,7 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
             return (
               <li key={r.id} className="lane" data-lead={r.rank === 1 && r.seconds > 0 || undefined} data-unpaid={!r.paid || undefined}
                 onMouseEnter={() => setHover(r.id)} onMouseLeave={() => setHover(null)}>
-                <Row r={r} lead={lead} crown={label(r)} />
+                <Row r={r} gap={gapText(rows, r, chase)} crown={label(r)} />
                 <span className="strip" aria-hidden="true">
                   <span style={{ width: `${longest ? (r.seconds / longest) * 100 * t : 0}%` }} />
                 </span>
@@ -75,14 +74,25 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
       {pack.length > 0 && (
         <section className="pack" data-pics={pics}>
           <h2>Off the track</h2>
-          <ol>{pack.map((r) => <li key={r.id} data-unpaid={!r.paid || undefined}><Row r={r} lead={lead} crown={label(r)} /></li>)}</ol>
+          <ol>{pack.map((r) => <li key={r.id} data-unpaid={!r.paid || undefined}><Row r={r} gap={gapText(rows, r, chase)} crown={label(r)} /></li>)}</ol>
         </section>
       )}
     </>
   );
 }
 
-function Row({ r, lead, crown }: { r: BoardRow; lead: number; crown?: string }) {
+/** Behind the next position up when `chase`, otherwise behind the leader. Only paid athletes are measured against. */
+function gapText(rows: BoardRow[], r: BoardRow, chase: boolean) {
+  const lead = Math.max(0, ...rows.filter((x) => x.paid).map((x) => x.seconds));
+  if (!r.seconds && !lead) return "";
+  if (r.seconds === lead) return r.paid ? "Leading" : "Level with the leader";
+  if (r.seconds > lead) return `${fmtDuration(r.seconds - lead)} ahead`;
+  const above = chase ? rows.slice(0, rows.indexOf(r)).filter((x) => x.paid).at(-1)?.seconds ?? lead : lead;
+  if (above === r.seconds) return r.seconds ? "Level" : "";
+  return `${fmtDuration(above - r.seconds)} behind`;
+}
+
+function Row({ r, gap, crown }: { r: BoardRow; gap: string; crown?: string }) {
   return (
     <Link href={`/athlete/${r.id}`} className="row">
       <span className="lane-no">{r.rank}</span>
@@ -93,7 +103,7 @@ function Row({ r, lead, crown }: { r: BoardRow; lead: number; crown?: string }) 
       </span>
       <span className="time">
         <b>{fmtDuration(r.seconds)}</b>
-        <small>{r.seconds === lead ? (!lead ? "" : r.paid ? "Leading" : "Level with the leader") : r.seconds > lead ? `${fmtDuration(r.seconds - lead)} ahead` : `${fmtDuration(lead - r.seconds)} behind`}</small>
+        <small>{gap}</small>
       </span>
     </Link>
   );
