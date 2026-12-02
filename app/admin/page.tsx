@@ -6,13 +6,13 @@ import { listActivities, listAthletes } from "@/lib/data";
 import { SPORT_LABEL, fmtDate, fmtDuration, todayIST } from "@/lib/challenges";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  const admin = await requireAdmin();
+  await requireAdmin();
   const { edit: editId } = await searchParams;
   const [athletes, acts] = await Promise.all([listAthletes(), listActivities()]);
   const edit = acts.find((a) => a.id === editId);
   return (
     <>
-      <AdminBar at="/admin" username={admin.username} />
+      <AdminBar at="/admin" />
       <main className="wrap split">
         <section>
           <h1>{edit ? "Edit activity" : "Add activity"}</h1>
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             {acts.map((a) => (
               <li key={a.id} className="entry">
                 <span className="when">{fmtDate(a.date, true)}</span>
-                <span><b>{a.athlete}</b><small>{SPORT_LABEL[a.sport]}{a.by && `, added by ${a.by}`}</small></span>
+                <span><b>{a.athlete}</b><small>{SPORT_LABEL[a.sport]}</small></span>
                 <b>{fmtDuration(a.seconds)}</b>
                 <span className="acts">
                   <Link href={`/admin?edit=${a.id}`}>Edit</Link>

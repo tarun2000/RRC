@@ -2,13 +2,8 @@ import "server-only";
 import { createClient, type Client } from "@libsql/client";
 
 const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS admins (
-     id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-     password TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sessions (
      token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS invites (
-     code TEXT PRIMARY KEY, created_by TEXT NOT NULL, expires_at INTEGER NOT NULL, used_by TEXT)`,
   `CREATE TABLE IF NOT EXISTS login_failures (key TEXT NOT NULL, at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (key, at)`,
   `CREATE TABLE IF NOT EXISTS athletes (

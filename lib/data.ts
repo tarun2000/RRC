@@ -5,7 +5,7 @@ import { rank, type BoardId, type Sport } from "./challenges";
 export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; logged: number };
 export type Activity = {
   id: string; athleteId: string; athlete: string; sport: Sport; date: string; seconds: number;
-  link: string | null; by: string | null;
+  link: string | null;
 };
 
 export async function getBoard(board: BoardId, start: string, end: string) {
@@ -36,8 +36,8 @@ export async function listActivities(
 ): Promise<Activity[]> {
   const entered = o.board === "short" ? "AND a.in_short = 1" : o.board === "main" ? "AND a.in_main = 1" : "";
   const { rows } = await (await db()).execute({
-    sql: `SELECT x.*, a.name AS athlete, u.username AS by FROM activities x
-          JOIN athletes a ON a.id = x.athlete_id LEFT JOIN admins u ON u.id = x.created_by
+    sql: `SELECT x.*, a.name AS athlete FROM activities x
+          JOIN athletes a ON a.id = x.athlete_id
           WHERE x.date BETWEEN ? AND ? AND (? IS NULL OR x.athlete_id = ?) ${entered}
           ORDER BY x.date DESC, x.created_at DESC LIMIT ?`,
     args: [o.start ?? "0000", o.end ?? "9999", o.athleteId ?? null, o.athleteId ?? null, o.limit ?? 1000],
@@ -45,6 +45,5 @@ export async function listActivities(
   return rows.map((r) => ({
     id: String(r.id), athleteId: String(r.athlete_id), athlete: String(r.athlete), sport: r.sport as Sport,
     date: String(r.date), seconds: Number(r.seconds), link: r.link ? String(r.link) : null,
-    by: r.by ? String(r.by) : null,
   }));
 }

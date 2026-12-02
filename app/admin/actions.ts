@@ -1,10 +1,10 @@
 "use server";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { endSession, hashPassword, requireAdmin, sameSecret, startSession, verifyPassword } from "@/lib/auth";
+import { checkLogin, endSession, requireAdmin, startSession } from "@/lib/auth";
 import { SEASON_END, SEASON_START, SPORTS, fmtDate, fmtDuration, isDate, todayIST, type Sport } from "@/lib/challenges";
 
 export type FormState = { error?: string; ok?: string; duplicate?: boolean; at?: number } | null;
@@ -31,56 +31,13 @@ async function recordFailure(key: string) {
 }
 
 export async function login(_: FormState, f: FormData): Promise<FormState> {
-  const username = str(f, "username").slice(0, 100);
-  const key = await throttleKey(`login:${username.toLowerCase()}`);
+  const key = await throttleKey("login");
   if (await isThrottled(key)) return { error: "Too many attempts. Wait 15 minutes and try again." };
-  const { rows } = await (await db()).execute({ sql: "SELECT id, password FROM admins WHERE username = ?", args: [username] });
-  const ok = rows[0] && (await verifyPassword(String(f.get("password") ?? ""), String(rows[0].password)));
-  if (!ok) {
+  if (!checkLogin(str(f, "email"), String(f.get("password") ?? ""))) {
     await recordFailure(key);
-    return { error: "That username and password don't match." };
+    return { error: "That email and password don't match." };
   }
-  await startSession(String(rows[0].id));
-  redirect("/admin");
-}
-
-export async function signup(_: FormState, f: FormData): Promise<FormState> {
-  const code = str(f, "code");
-  const username = str(f, "username");
-  const password = String(f.get("password") ?? "");
-  if (!/^[A-Za-z0-9_.-]{3,24}$/.test(username)) return { error: "Username needs 3–24 letters, numbers, dots or dashes." };
-  if (password.length < 10 || password.length > 200) return { error: "Use a password with at least 10 characters." };
-  const key = await throttleKey("signup");
-  if (await isThrottled(key)) return { error: "Too many attempts. Wait 15 minutes and try again." };
-
-  const c = await db();
-  const setup = process.env.ADMIN_SETUP_CODE;
-  const isSetup = !!setup && sameSecret(code, setup);
-  const id = randomUUID();
-  const hash = await hashPassword(password);
-  try {
-    // The guard lives inside the INSERT so a code can't be spent twice by simultaneous requests.
-    const [inserted] = await c.batch([
-      {
-        sql: `INSERT INTO admins (id, username, password, created_at) SELECT ?, ?, ?, ? WHERE
-                (? = 1 AND NOT EXISTS (SELECT 1 FROM admins))
-                OR EXISTS (SELECT 1 FROM invites WHERE code = ? AND used_by IS NULL AND expires_at > ?)`,
-        args: [id, username, hash, Date.now(), isSetup ? 1 : 0, code, Date.now()],
-      },
-      {
-        sql: "UPDATE invites SET used_by = ? WHERE code = ? AND used_by IS NULL AND EXISTS (SELECT 1 FROM admins WHERE id = ?)",
-        args: [id, code, id],
-      },
-    ], "write");
-    if (!inserted.rowsAffected) {
-      await recordFailure(key);
-      return { error: "That invite code is wrong, used or expired. Ask an admin for a new one." };
-    }
-  } catch (e) {
-    if (String(e).includes("UNIQUE")) return { error: "That username is taken." };
-    throw e;
-  }
-  await startSession(id);
+  await startSession();
   redirect("/admin");
 }
 
@@ -90,7 +47,7 @@ export async function logout() {
 }
 
 export async function saveActivity(_: FormState, f: FormData): Promise<FormState> {
-  const admin = await requireAdmin();
+  await requireAdmin();
   const id = str(f, "id");
   const athleteId = str(f, "athlete");
   const sport = str(f, "sport") as Sport;
@@ -132,7 +89,7 @@ export async function saveActivity(_: FormState, f: FormData): Promise<FormState
   }
   await c.execute({
     sql: "INSERT INTO activities VALUES (?,?,?,?,?,?,?,?)",
-    args: [randomUUID(), athleteId, sport, date, seconds, link, admin.id, Date.now()],
+    args: [randomUUID(), athleteId, sport, date, seconds, link, "admin", Date.now()],
   });
   refresh();
   return { ok: `Added ${fmtDuration(seconds)} for ${who.name}.`, at: Date.now() };
@@ -171,29 +128,4 @@ export async function deleteAthlete(f: FormData) {
     args: [str(f, "id")],
   });
   refresh();
-}
-
-export async function createInvite() {
-  const admin = await requireAdmin();
-  await (await db()).execute({
-    sql: "INSERT INTO invites VALUES (?, ?, ?, NULL)",
-    args: [randomBytes(12).toString("base64url"), admin.id, Date.now() + 7 * 86_400_000],
-  });
-  revalidatePath("/admin/team");
-}
-export async function revokeInvite(f: FormData) {
-  await requireAdmin();
-  await (await db()).execute({ sql: "DELETE FROM invites WHERE code = ? AND used_by IS NULL", args: [str(f, "code")] });
-  revalidatePath("/admin/team");
-}
-export async function removeAdmin(f: FormData) {
-  const admin = await requireAdmin();
-  const id = str(f, "id");
-  if (id === admin.id) return;
-  await (await db()).batch([
-    { sql: "DELETE FROM sessions WHERE admin_id = ?", args: [id] },
-    { sql: "DELETE FROM invites WHERE created_by = ? AND used_by IS NULL", args: [id] },
-    { sql: "DELETE FROM admins WHERE id = ?", args: [id] },
-  ], "write");
-  revalidatePath("/admin/team");
 }

@@ -145,8 +145,6 @@ button { font: inherit; cursor: pointer; }
 .person { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
 .person .form { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; flex: 1; }
 .person input[name=name] { width: 190px !important; }
-.invite { display: grid; gap: 8px; }
-.invite code { overflow-wrap: anywhere; background: #eef1f5; padding: 10px; border-radius: 4px; }
 @media (max-width: 899px) {
   .admin .bar { padding: 14px 20px; }
   .admin .bar nav { order: 3; flex-basis: 100%; margin-left: -12px; }

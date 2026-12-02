@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
-import { deleteActivity, deleteAthlete, login, removeAdmin, saveActivity, saveAthlete, signup, type FormState } from "@/app/admin/actions";
+import { deleteActivity, deleteAthlete, login, saveActivity, saveAthlete, type FormState } from "@/app/admin/actions";
 import { SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, type Sport } from "@/lib/challenges";
 
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
@@ -24,23 +24,10 @@ export function LoginForm() {
   const { state, pending, onSubmit } = useForm(login);
   return (
     <form className="form" method="post" onSubmit={onSubmit}>
-      <label className="field">Username<input name="username" autoComplete="username" autoCapitalize="none" required /></label>
+      <label className="field">Email<input name="email" type="email" autoComplete="username" autoCapitalize="none" required /></label>
       <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
       <Msg state={state} />
       <button className="btn" disabled={pending}>Log in</button>
-    </form>
-  );
-}
-
-export function SignupForm({ code }: { code: string }) {
-  const { state, pending, onSubmit } = useForm(signup);
-  return (
-    <form className="form" method="post" onSubmit={onSubmit}>
-      <label className="field">Invite code<input name="code" defaultValue={code} autoComplete="off" required /></label>
-      <label className="field">Username<input name="username" autoComplete="username" autoCapitalize="none" required /></label>
-      <label className="field">Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /><small>At least 10 characters</small></label>
-      <Msg state={state} />
-      <button className="btn" disabled={pending}>Create admin account</button>
     </form>
   );
 }
@@ -108,25 +95,12 @@ export function AthleteForm({ athlete }: { athlete?: { id: string; name: string;
   );
 }
 
-const DELETES = { activity: deleteActivity, athlete: deleteAthlete, admin: removeAdmin };
+const DELETES = { activity: deleteActivity, athlete: deleteAthlete };
 export function DeleteButton({ kind, id, what, label = "Delete" }: { kind: keyof typeof DELETES; id: string; what: string; label?: string }) {
   return (
     <form action={DELETES[kind]} onSubmit={(e) => { if (!confirm(`${label} ${what}? This can't be undone.`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
       <button className="txt del" aria-label={`${label} ${what}`}>{label}</button>
     </form>
-  );
-}
-
-export function InviteLink({ code }: { code: string }) {
-  const [url, setUrl] = useState(`/admin/signup?code=${code}`);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => setUrl(`${location.origin}/admin/signup?code=${code}`), [code]);
-  return (
-    <>
-      <code>{url}</code>
-      <button type="button" className="txt" style={{ justifySelf: "start" }}
-        onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => {})}>{copied ? "Copied" : "Copy link"}</button>
-    </>
   );
 }

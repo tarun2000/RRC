@@ -4,11 +4,11 @@ import { requireAdmin } from "@/lib/auth";
 import { listAthletes } from "@/lib/data";
 
 export default async function Page() {
-  const admin = await requireAdmin();
+  await requireAdmin();
   const athletes = await listAthletes();
   return (
     <>
-      <AdminBar at="/admin/athletes" username={admin.username} />
+      <AdminBar at="/admin/athletes" />
       <main className="wrap split">
         <section>
           <h1>Add athlete</h1>
