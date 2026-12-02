@@ -17,3 +17,9 @@ Tables are created on first use. Sign up as the first admin straight after deplo
 ## Scoring
 Dates, fees and sports are in `lib/challenges.ts`. Days are IST, start and end dates both count.
 Weeks run Monday to Sunday within 14 Nov – 16 Jan. Equal times share a rank.
+
+## Google sign-in (free, optional)
+Create an OAuth client (type: Web application) at https://console.cloud.google.com/auth/clients with the
+redirect URIs `https://<your site>/auth/google/callback` and `http://localhost:3000/auth/google/callback`,
+then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Admins still need an invite. Athletes ask to join
+at `/me` and an admin approves them, so strangers can't put themselves on the board.
