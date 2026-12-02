@@ -1,19 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Avatar, initials } from "./Avatar";
 import { Crown } from "./Crown";
 import { fmtDuration, ordinal } from "@/lib/challenges";
 import type { BoardRow } from "@/lib/data";
 
 const LANES = 8;
 const ROW = 66;
-const START_X = 440;
+const START_X = 488;
 const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
-function initials(name: string) {
-  const w = name.split(/\s+/);
-  return ((w[0]?.[0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] ?? "")).toUpperCase();
-}
 
 export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; winners: string[]; crown: string; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -50,11 +46,12 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
   const label = (r: BoardRow) => (winners.includes(r.id) ? crown : undefined);
   const onTrack = rows.slice(0, LANES);
   const pack = rows.slice(LANES);
+  const pics = rows.some((r) => r.photo) || undefined; // no column at all until someone has a picture
   const wide = !!size && size.w >= 900;
 
   return (
     <>
-      <div className="stage" ref={stage}>
+      <div className="stage" data-pics={pics} ref={stage}>
         {size && wide && (
           <Oval {...size} rows={onTrack} lead={longest} t={t} hover={hover} />
         )}
@@ -76,7 +73,7 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
         </ol>
       </div>
       {pack.length > 0 && (
-        <section className="pack">
+        <section className="pack" data-pics={pics}>
           <h2>Off the track</h2>
           <ol>{pack.map((r) => <li key={r.id} data-unpaid={!r.paid || undefined}><Row r={r} lead={lead} crown={label(r)} /></li>)}</ol>
         </section>
@@ -89,6 +86,7 @@ function Row({ r, lead, crown }: { r: BoardRow; lead: number; crown?: string }) 
   return (
     <Link href={`/athlete/${r.id}`} className="row">
       <span className="lane-no">{r.rank}</span>
+      <Avatar name={r.name} photo={r.photo} />
       <span className="who">
         <b><span>{r.name}</span>{crown && <Crown label={crown} />}</b>
         <small>{!r.paid ? `${r.entered ? "Fee pending" : "Not entered"}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
@@ -133,7 +131,9 @@ function Oval({ w, top, rows, lead, t, hover }: {
           <g key={row.id} className={`runner${first ? " first" : ""}${row.paid ? "" : " unpaid"}${hover === row.id ? " on" : ""}`}>
             <path className="trail" d={line(r, START_X)} strokeWidth={ROW} strokeDasharray={`${d} 99999`} />
             <circle cx={x} cy={y} r={19} />
-            <text x={x} y={y} dy=".36em">{initials(row.name)}</text>
+            {row.photo
+              ? <image href={`/photo/${row.photo}`} x={x - 17} y={y - 17} width={34} height={34} preserveAspectRatio="xMidYMid slice" />
+              : <text x={x} y={y} dy=".36em">{initials(row.name)}</text>}
           </g>
         );
       })}

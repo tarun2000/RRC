@@ -15,6 +15,8 @@ const SCHEMA = [
      date TEXT NOT NULL, seconds INTEGER NOT NULL CHECK (seconds BETWEEN 1 AND 86400),
      link TEXT, created_by TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS weekly_winners (week_start TEXT PRIMARY KEY, athlete_id TEXT NOT NULL)`,
+  // Kept apart from athletes so ordinary queries never load image data.
+  `CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, athlete_id TEXT NOT NULL UNIQUE, data BLOB NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS activities_date ON activities (date, athlete_id)`,
 ];
 

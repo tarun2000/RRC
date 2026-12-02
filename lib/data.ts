@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { WEIGHT, rank, todayIST, weeklyResults, type BoardId, type Sport } from "./challenges";
 
-export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; paidShort: boolean; paidMain: boolean; logged: number };
+export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; paidShort: boolean; paidMain: boolean; photo: string | null; logged: number };
 export type Activity = {
   id: string; athleteId: string; athlete: string; sport: Sport; date: string; seconds: number;
   link: string | null;
@@ -14,13 +14,14 @@ const COUNTED = `x.seconds * (CASE x.sport ${Object.entries(WEIGHT).map(([s, w])
 /** Everyone, including people who haven't paid or entered; see `rank` for how they are placed. */
 export async function getBoard(board: BoardId, start: string, end: string) {
   const { rows } = await (await db()).execute({
-    sql: `SELECT a.id, a.name, a.in_short, a.in_main, a.paid_short, a.paid_main, COALESCE(SUM(${COUNTED}), 0) AS points, COUNT(x.id) AS count
-          FROM athletes a LEFT JOIN activities x ON x.athlete_id = a.id AND x.date BETWEEN ? AND ?
+    sql: `SELECT a.id, a.name, a.in_short, a.in_main, a.paid_short, a.paid_main, p.id AS photo, COALESCE(SUM(${COUNTED}), 0) AS points, COUNT(x.id) AS count
+          FROM athletes a LEFT JOIN photos p ON p.athlete_id = a.id
+          LEFT JOIN activities x ON x.athlete_id = a.id AND x.date BETWEEN ? AND ?
           GROUP BY a.id ORDER BY a.name`,
     args: [start, end],
   });
   return rank(rows.map((r) => ({
-    id: String(r.id), name: String(r.name), seconds: Math.round(Number(r.points) / 100), count: Number(r.count),
+    id: String(r.id), name: String(r.name), photo: r.photo ? String(r.photo) : null, seconds: Math.round(Number(r.points) / 100), count: Number(r.count),
     entered: board === "weekly" || !!(board === "short" ? r.in_short : r.in_main),
     paid: board === "weekly" || !!(board === "short" ? r.paid_short : r.paid_main),
   })));
@@ -29,10 +30,12 @@ export type BoardRow = Awaited<ReturnType<typeof getBoard>>[number];
 
 export async function listAthletes(): Promise<Athlete[]> {
   const { rows } = await (await db()).execute(
-    `SELECT a.*, COUNT(x.id) AS logged FROM athletes a LEFT JOIN activities x ON x.athlete_id = a.id
+    `SELECT a.*, p.id AS photo, COUNT(x.id) AS logged FROM athletes a LEFT JOIN photos p ON p.athlete_id = a.id
+     LEFT JOIN activities x ON x.athlete_id = a.id
      GROUP BY a.id ORDER BY a.name COLLATE NOCASE`);
   return rows.map((r) => ({
-    id: String(r.id), name: String(r.name), inShort: !!r.in_short, inMain: !!r.in_main, paidShort: !!r.paid_short, paidMain: !!r.paid_main, logged: Number(r.logged),
+    id: String(r.id), name: String(r.name), inShort: !!r.in_short, inMain: !!r.in_main, paidShort: !!r.paid_short, paidMain: !!r.paid_main,
+    photo: r.photo ? String(r.photo) : null, logged: Number(r.logged),
   }));
 }
 

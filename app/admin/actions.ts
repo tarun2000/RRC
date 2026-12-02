@@ -124,10 +124,33 @@ export async function saveAthlete(_: FormState, f: FormData): Promise<FormState>
 export async function deleteAthlete(f: FormData) {
   await requireAdmin();
   // Anyone with logged time stays, so totals can't vanish by accident.
-  await (await db()).execute({
-    sql: "DELETE FROM athletes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM activities WHERE athlete_id = athletes.id)",
-    args: [str(f, "id")],
+  await (await db()).batch([
+    { sql: "DELETE FROM athletes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM activities WHERE athlete_id = athletes.id)", args: [str(f, "id")] },
+    "DELETE FROM photos WHERE athlete_id NOT IN (SELECT id FROM athletes)",
+  ], "write");
+  refresh();
+}
+
+/** The browser sends a small square JPEG; anything else is refused. */
+export async function savePhoto(f: FormData): Promise<FormState> {
+  await requireAdmin();
+  const file = f.get("photo");
+  if (!(file instanceof Blob) || file.size > 100_000) return { error: "That photo is too big." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return { error: "That file isn't a photo." };
+  const r = await (await db()).execute({
+    sql: `INSERT INTO photos SELECT ?, id, ? FROM athletes WHERE id = ?
+          ON CONFLICT (athlete_id) DO UPDATE SET id = excluded.id, data = excluded.data`,
+    args: [randomUUID(), bytes, str(f, "id")],
   });
+  if (!r.rowsAffected) return { error: "That athlete no longer exists." };
+  refresh();
+  return { ok: "Saved." };
+}
+
+export async function removePhoto(f: FormData) {
+  await requireAdmin();
+  await (await db()).execute({ sql: "DELETE FROM photos WHERE athlete_id = ?", args: [str(f, "id")] });
   refresh();
 }
 

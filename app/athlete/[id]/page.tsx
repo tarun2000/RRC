@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/BoardPage";
+import { Avatar } from "@/components/Avatar";
 import { listActivities, listAthletes } from "@/lib/data";
 import { CHALLENGES, WEIGHT, counted, SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, fmtDate, fmtDuration, todayIST, weekOf } from "@/lib/challenges";
 
@@ -16,6 +17,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <main className="board plain" data-board="main">
       <Nav />
       <div className="title">
+        {athlete.photo && <Avatar name={athlete.name} photo={athlete.photo} />}
         <h1>{athlete.name}</h1>
         <dl className="stats">
           <div><dd>{within(wk.start, wk.end)}</dd><dt>this week</dt></div>
