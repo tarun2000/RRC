@@ -156,6 +156,3 @@ button { font: inherit; cursor: pointer; }
   .entry .when { grid-column: 1; grid-row: 2; font-size: 14px; }
   .entry .acts { grid-column: 2; grid-row: 2; }
 }
-.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 4px; width: 100%; min-height: 46px; padding: 10px 16px; font-weight: 600; display: flex; gap: 12px; align-items: center; justify-content: center; }
-.google:hover { background: #f3f6fb; }
-.or { margin: 22px 0 18px; padding-top: 18px; border-top: 1px solid var(--edge); }

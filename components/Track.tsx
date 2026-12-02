@@ -14,7 +14,7 @@ function initials(name: string) {
   return ((w[0]?.[0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] ?? "")).toUpperCase();
 }
 
-export function Track({ rows, me, children }: { rows: BoardRow[]; me?: string; children: ReactNode }) {
+export function Track({ rows, children }: { rows: BoardRow[]; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
   const hero = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; top: number } | null>(null);
@@ -63,7 +63,7 @@ export function Track({ rows, me, children }: { rows: BoardRow[]; me?: string; c
             return (
               <li key={r.id} className="lane" data-lead={r.rank === 1 && r.seconds > 0 || undefined}
                 onMouseEnter={() => setHover(r.id)} onMouseLeave={() => setHover(null)}>
-                <Row r={r} lead={lead} me={r.id === me} />
+                <Row r={r} lead={lead} />
                 <span className="strip" aria-hidden="true">
                   <span style={{ width: `${lead ? (r.seconds / lead) * 100 * t : 0}%` }} />
                 </span>
@@ -75,19 +75,19 @@ export function Track({ rows, me, children }: { rows: BoardRow[]; me?: string; c
       {pack.length > 0 && (
         <section className="pack">
           <h2>Off the track</h2>
-          <ol>{pack.map((r) => <li key={r.id}><Row r={r} lead={lead} me={r.id === me} /></li>)}</ol>
+          <ol>{pack.map((r) => <li key={r.id}><Row r={r} lead={lead} /></li>)}</ol>
         </section>
       )}
     </>
   );
 }
 
-function Row({ r, lead, me }: { r: BoardRow; lead: number; me: boolean }) {
+function Row({ r, lead }: { r: BoardRow; lead: number }) {
   return (
     <Link href={`/athlete/${r.id}`} className="row">
       <span className="lane-no">{r.rank}</span>
       <span className="who">
-        <b>{r.name}{me && " (you)"}</b>
+        <b>{r.name}</b>
         <small>{r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
       </span>
       <span className="time">

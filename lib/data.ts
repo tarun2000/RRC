@@ -48,15 +48,3 @@ export async function listActivities(
     by: r.by ? String(r.by) : null,
   }));
 }
-
-export async function listRequests() {
-  const { rows } = await (await db()).execute(
-    "SELECT * FROM members WHERE requested_at IS NOT NULL AND athlete_id IS NULL ORDER BY requested_at");
-  return rows.map((r) => ({
-    id: String(r.id), name: String(r.name), email: String(r.email), short: !!r.want_short, main: !!r.want_main,
-  }));
-}
-export async function linkedAthleteIds() {
-  const { rows } = await (await db()).execute("SELECT athlete_id FROM members WHERE athlete_id IS NOT NULL");
-  return new Set(rows.map((r) => String(r.athlete_id)));
-}

@@ -1,16 +1,34 @@
 "use server";
 import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { createAdmin, currentMember, endSession, hashPassword, requireAdmin, startSession, verifyPassword } from "@/lib/auth";
-import { beginGoogle, googleEnabled, type Intent } from "@/lib/google";
-import { isThrottled, recordFailure, throttleKey } from "@/lib/throttle";
+import { endSession, hashPassword, requireAdmin, sameSecret, startSession, verifyPassword } from "@/lib/auth";
 import { SEASON_END, SEASON_START, SPORTS, fmtDate, fmtDuration, isDate, todayIST, type Sport } from "@/lib/challenges";
 
 export type FormState = { error?: string; ok?: string; duplicate?: boolean; at?: number } | null;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const refresh = () => revalidatePath("/", "layout");
+
+const WINDOW = 15 * 60_000;
+const MAX_FAILURES = 8;
+async function throttleKey(scope: string) {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  return `${scope}:${ip}`;
+}
+async function isThrottled(key: string) {
+  const { rows } = await (await db()).execute({
+    sql: "SELECT COUNT(*) AS n FROM login_failures WHERE key = ? AND at > ?", args: [key, Date.now() - WINDOW],
+  });
+  return Number(rows[0].n) >= MAX_FAILURES;
+}
+async function recordFailure(key: string) {
+  await (await db()).batch([
+    { sql: "DELETE FROM login_failures WHERE at < ?", args: [Date.now() - WINDOW] },
+    { sql: "INSERT INTO login_failures VALUES (?, ?)", args: [key, Date.now()] },
+  ], "write");
+}
 
 export async function login(_: FormState, f: FormData): Promise<FormState> {
   const username = str(f, "username").slice(0, 100);
@@ -35,16 +53,32 @@ export async function signup(_: FormState, f: FormData): Promise<FormState> {
   const key = await throttleKey("signup");
   if (await isThrottled(key)) return { error: "Too many attempts. Wait 15 minutes and try again." };
 
-  let id: string | null;
+  const c = await db();
+  const setup = process.env.ADMIN_SETUP_CODE;
+  const isSetup = !!setup && sameSecret(code, setup);
+  const id = randomUUID();
+  const hash = await hashPassword(password);
   try {
-    id = await createAdmin({ username, password: await hashPassword(password), googleSub: null, code });
+    // The guard lives inside the INSERT so a code can't be spent twice by simultaneous requests.
+    const [inserted] = await c.batch([
+      {
+        sql: `INSERT INTO admins (id, username, password, created_at) SELECT ?, ?, ?, ? WHERE
+                (? = 1 AND NOT EXISTS (SELECT 1 FROM admins))
+                OR EXISTS (SELECT 1 FROM invites WHERE code = ? AND used_by IS NULL AND expires_at > ?)`,
+        args: [id, username, hash, Date.now(), isSetup ? 1 : 0, code, Date.now()],
+      },
+      {
+        sql: "UPDATE invites SET used_by = ? WHERE code = ? AND used_by IS NULL AND EXISTS (SELECT 1 FROM admins WHERE id = ?)",
+        args: [id, code, id],
+      },
+    ], "write");
+    if (!inserted.rowsAffected) {
+      await recordFailure(key);
+      return { error: "That invite code is wrong, used or expired. Ask an admin for a new one." };
+    }
   } catch (e) {
     if (String(e).includes("UNIQUE")) return { error: "That username is taken." };
     throw e;
-  }
-  if (!id) {
-    await recordFailure(key);
-    return { error: "That invite code is wrong, used or expired. Ask an admin for a new one." };
   }
   await startSession(id);
   redirect("/admin");
@@ -132,17 +166,10 @@ export async function saveAthlete(_: FormState, f: FormData): Promise<FormState>
 export async function deleteAthlete(f: FormData) {
   await requireAdmin();
   // Anyone with logged time stays, so totals can't vanish by accident.
-  const id = str(f, "id");
-  await (await db()).batch([
-    {
-      sql: "DELETE FROM athletes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM activities WHERE athlete_id = athletes.id)",
-      args: [id],
-    },
-    {
-      sql: "UPDATE members SET athlete_id = NULL, requested_at = NULL WHERE athlete_id = ? AND NOT EXISTS (SELECT 1 FROM athletes WHERE id = ?)",
-      args: [id, id],
-    },
-  ], "write");
+  await (await db()).execute({
+    sql: "DELETE FROM athletes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM activities WHERE athlete_id = athletes.id)",
+    args: [str(f, "id")],
+  });
   refresh();
 }
 
@@ -169,59 +196,4 @@ export async function removeAdmin(f: FormData) {
     { sql: "DELETE FROM admins WHERE id = ?", args: [id] },
   ], "write");
   revalidatePath("/admin/team");
-}
-
-export async function startGoogle(f: FormData) {
-  if (!googleEnabled()) redirect("/");
-  const asked = str(f, "intent");
-  const intent: Intent = asked === "admin" || asked === "link" ? asked : "login";
-  if (intent === "link") await requireAdmin();
-  redirect(await beginGoogle(intent, str(f, "code")));
-}
-
-export async function requestJoin(_: FormState, f: FormData): Promise<FormState> {
-  const me = await currentMember();
-  if (!me) redirect("/me");
-  const name = str(f, "name");
-  if (!name || name.length > 40) return { error: "Name needs 1–40 characters." };
-  await (await db()).execute({
-    sql: "UPDATE members SET name=?, want_short=?, want_main=?, requested_at=? WHERE id=? AND athlete_id IS NULL",
-    args: [name, f.get("short") ? 1 : 0, f.get("main") ? 1 : 0, Date.now(), me.id],
-  });
-  refresh();
-  redirect("/me");
-}
-
-export async function approveMember(_: FormState, f: FormData): Promise<FormState> {
-  await requireAdmin();
-  const memberId = str(f, "id");
-  const existing = str(f, "athlete");
-  const c = await db();
-  const m = (await c.execute({
-    sql: "SELECT * FROM members WHERE id = ? AND athlete_id IS NULL AND requested_at IS NOT NULL", args: [memberId],
-  })).rows[0];
-  if (!m) return { error: "That request was already handled." };
-  const athleteId = existing || randomUUID();
-  if (existing && !(await c.execute({ sql: "SELECT 1 FROM athletes WHERE id = ?", args: [existing] })).rows.length)
-    return { error: "That athlete no longer exists." };
-  const link = { sql: "UPDATE members SET athlete_id = ? WHERE id = ? AND athlete_id IS NULL", args: [athleteId, memberId] };
-  try {
-    await c.batch(existing ? [link] : [
-      { sql: "INSERT INTO athletes VALUES (?,?,?,?)", args: [athleteId, m.name, m.want_short, m.want_main] }, link,
-    ], "write");
-  } catch (e) {
-    if (String(e).includes("UNIQUE"))
-      return { error: existing ? "Someone else is already linked to that athlete." : `There's already an athlete called ${m.name}. Link to them instead.` };
-    throw e;
-  }
-  refresh();
-  return { ok: "Approved.", at: Date.now() };
-}
-
-export async function declineMember(f: FormData) {
-  await requireAdmin();
-  await (await db()).execute({
-    sql: "UPDATE members SET requested_at = NULL WHERE id = ? AND athlete_id IS NULL", args: [str(f, "id")],
-  });
-  refresh();
 }

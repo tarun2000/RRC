@@ -19,11 +19,6 @@ const SCHEMA = [
      sport TEXT NOT NULL CHECK (sport IN ('run','swim','ride','football')),
      date TEXT NOT NULL, seconds INTEGER NOT NULL CHECK (seconds BETWEEN 1 AND 86400),
      link TEXT, created_by TEXT NOT NULL, created_at INTEGER NOT NULL)`,
-  // Athletes who signed in with Google. athlete_id is set once an admin approves them.
-  `CREATE TABLE IF NOT EXISTS members (
-     id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT NOT NULL, name TEXT NOT NULL,
-     want_short INTEGER NOT NULL DEFAULT 0, want_main INTEGER NOT NULL DEFAULT 0,
-     requested_at INTEGER, athlete_id TEXT UNIQUE)`,
   `CREATE INDEX IF NOT EXISTS activities_date ON activities (date, athlete_id)`,
 ];
 
@@ -34,14 +29,6 @@ async function open(): Promise<Client> {
   }
   const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
   await client.batch(SCHEMA, "write");
-  const cols = await client.execute("SELECT name FROM pragma_table_info('admins')");
-  if (!cols.rows.some((r) => r.name === "google_sub")) {
-    await client.execute("ALTER TABLE admins ADD COLUMN google_sub TEXT").catch((e) => {
-      // Another instance may have added it at the same moment.
-      if (!String(e).includes("duplicate column")) throw e;
-    });
-  }
-  await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS admins_google ON admins (google_sub)");
   return client;
 }
 

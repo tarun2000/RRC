@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { Track } from "./Track";
-import { currentMember } from "@/lib/auth";
-import { googleEnabled } from "@/lib/google";
 import { getBoard, listActivities } from "@/lib/data";
 import {
   CHALLENGES, SEASON_START, SPORT_LABEL, clampDate, daysBetween, fmtDate, fmtDuration, isDate, phaseOf,
@@ -30,18 +28,17 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
   const c = board === "weekly" ? null : CHALLENGES[board];
   const { start, end } = c ?? week;
   const phase = phaseOf(start, end, today);
-  const [rows, recent, me] = await Promise.all([
-    getBoard(board, start, end), listActivities({ start, end, board, limit: 12 }), currentMember(),
+  const [rows, recent] = await Promise.all([
+    getBoard(board, start, end), listActivities({ start, end, board, limit: 12 }),
   ]);
   const started = rows.filter((r) => r.seconds > 0);
   const winners = started.filter((r) => r.rank === 1);
   const total = rows.reduce((s, r) => s + r.seconds, 0);
-  const mine = me?.athleteId ? rows.find((r) => r.id === me.athleteId) : undefined;
   const left = phase === "upcoming" ? daysBetween(today, start) : daysBetween(today, end) + 1;
 
   return (
     <main className="board" data-board={board}>
-      <Track key={`${board}-${start}`} rows={rows} me={me?.athleteId ?? undefined}>
+      <Track key={`${board}-${start}`} rows={rows}>
         <Nav active={board} />
         <div className="title">
           <h1>{c ? c.name : `Week ${week.number} of ${week.total}`}</h1>
@@ -63,9 +60,6 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
             <div><dd>{c ? rows.length : `${started.length}/${rows.length}`}</dd><dt>{c ? "entered" : "have moved"}</dt></div>
             <div><dd>{Math.floor(total / 3600)}h</dd><dt>logged together</dt></div>
           </dl>
-          {googleEnabled() && (
-            <p className="weeks"><Link href="/me">{mine ? `You’re in place ${mine.rank}` : me?.athleteId ? "You’re not on this board" : me ? "Your sign-up" : "Sign in as an athlete"}</Link></p>
-          )}
           {!c && (
             <p className="weeks">
               {week.prev ? <Link href={`/weekly?week=${week.prev}`}>Previous week</Link> : <span>Previous week</span>}

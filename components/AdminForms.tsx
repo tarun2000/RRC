@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
-import { approveMember, declineMember, deleteActivity, deleteAthlete, login, removeAdmin, requestJoin, saveActivity, saveAthlete, signup, type FormState } from "@/app/admin/actions";
+import { deleteActivity, deleteAthlete, login, removeAdmin, saveActivity, saveAthlete, signup, type FormState } from "@/app/admin/actions";
 import { SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, type Sport } from "@/lib/challenges";
 
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
@@ -108,10 +108,10 @@ export function AthleteForm({ athlete }: { athlete?: { id: string; name: string;
   );
 }
 
-const DELETES = { activity: deleteActivity, athlete: deleteAthlete, admin: removeAdmin, request: declineMember };
+const DELETES = { activity: deleteActivity, athlete: deleteAthlete, admin: removeAdmin };
 export function DeleteButton({ kind, id, what, label = "Delete" }: { kind: keyof typeof DELETES; id: string; what: string; label?: string }) {
   return (
-    <form action={DELETES[kind]} onSubmit={(e) => { if (!confirm(`${label} ${what}?${kind === "request" ? "" : " This can't be undone."}`)) e.preventDefault(); }}>
+    <form action={DELETES[kind]} onSubmit={(e) => { if (!confirm(`${label} ${what}? This can't be undone.`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
       <button className="txt del" aria-label={`${label} ${what}`}>{label}</button>
     </form>
@@ -128,34 +128,5 @@ export function InviteLink({ code }: { code: string }) {
       <button type="button" className="txt" style={{ justifySelf: "start" }}
         onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => {})}>{copied ? "Copied" : "Copy link"}</button>
     </>
-  );
-}
-
-export function JoinForm({ name }: { name: string }) {
-  const { state, pending, onSubmit } = useForm(requestJoin);
-  return (
-    <form className="form" method="post" onSubmit={onSubmit}>
-      <label className="field">Name on the board<input name="name" defaultValue={name} maxLength={40} required /></label>
-      <label className="check"><input type="checkbox" name="short" defaultChecked />TSW25K (₹20)</label>
-      <label className="check"><input type="checkbox" name="main" defaultChecked />Mumbai Marathon (₹101)</label>
-      <Msg state={state} />
-      <button className="btn" disabled={pending}>Ask to join</button>
-    </form>
-  );
-}
-
-export function ApproveForm({ id, name, athletes }: { id: string; name: string; athletes: { id: string; name: string }[] }) {
-  const { state, pending, onSubmit } = useForm(approveMember);
-  const match = athletes.find((a) => a.name.toLowerCase() === name.toLowerCase());
-  return (
-    <form className="form" method="post" onSubmit={onSubmit}>
-      <input type="hidden" name="id" value={id} />
-      <select name="athlete" aria-label={`Link ${name} to`} defaultValue={match?.id ?? ""} style={{ width: 220 }}>
-        <option value="">Add as a new athlete</option>
-        {athletes.map((a) => <option key={a.id} value={a.id}>This is {a.name}</option>)}
-      </select>
-      <button className="btn" disabled={pending}>Approve</button>
-      {state?.error && <Msg state={state} />}
-    </form>
   );
 }
