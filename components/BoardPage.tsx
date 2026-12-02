@@ -8,15 +8,15 @@ import {
   todayIST, weekOf, type BoardId,
 } from "@/lib/challenges";
 
-const TABS = [["weekly", "/weekly", "Weekly"], ["short", "/short", "TSW25K"], ["main", "/", "Mumbai Marathon"], ["stats", "/stats", "Stats"]] as const;
+const TABS = [["weekly", "/weekly", "Weekly"], ["short", "/short", "TSW25K"], ["main", "/", "Mumbai Marathon"], ["stats", "/stats", "Stats"], ["rivals", "/rivals", "Rivals"]] as const;
 
-export function Nav({ active }: { active?: BoardId | "stats" }) {
+export function Nav({ active }: { active?: BoardId | "stats" | "rivals" }) {
   return (
     <header className="nav">
       <Link href="/" aria-label="RRC home"><Logo /></Link>
       <nav aria-label="Leaderboards">
         {TABS.map(([id, href, label]) => (
-          <Link key={id} href={href} aria-current={active === id ? "page" : undefined}>{label}</Link>
+          <Link key={id} href={href} aria-current={active === id ? "page" : undefined}>{id === "main" ? <>Mumbai<span className="wide-only"> Marathon</span></> : label}</Link>
         ))}
       </nav>
     </header>

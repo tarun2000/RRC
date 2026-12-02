@@ -219,3 +219,32 @@ button { font: inherit; cursor: pointer; }
   .spells li > span:first-of-type { grid-column: 2; grid-row: 2; font-size: 14px; color: #4b5560; }
   .spells li > span:last-child { grid-column: 3; grid-row: 1 / span 2; font-size: 14px; text-align: right; max-width: 130px; }
 }
+
+.picker { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-top: 28px; }
+.picker[aria-busy="true"] { opacity: .6; }
+.picker select { font: inherit; font-size: 18px; font-weight: 650; color: var(--ink); background: #fff; border: 0; border-radius: 4px; padding: 12px 14px; min-width: 0; max-width: 100%; }
+.verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 28px; }
+.verdict strong { font-size: clamp(44px, 7vw, 84px); line-height: 1; font-weight: 800; font-stretch: 112%; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.verdict span { font-size: 22px; font-weight: 650; color: var(--lead); }
+.zero { stroke: #4b5560; fill: none; }
+.gaptip { width: 210px; }
+.gaptip p { color: var(--ink); }
+.sheet .tape { max-width: 820px; margin-top: 16px; table-layout: fixed; }
+.sheet .tape td, .sheet .tape th { white-space: normal; text-align: center; padding: 11px 8px; }
+.sheet .tape tbody th { font-weight: 400; color: #4b5560; }
+.sheet .tape thead th { font-size: 17px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.sheet .tape td:first-child, .sheet .tape thead th:first-child { text-align: center; }
+.sheet .tape .up { font-weight: 750; }
+.tape i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
+.battles { margin-top: 14px; max-width: 820px; }
+.battles li { display: grid; grid-template-columns: minmax(0, 1fr) auto 110px; gap: 16px; padding: 12px 0; border-bottom: 1px solid #dde1e6; align-items: baseline; }
+.battles b { font-variant-numeric: tabular-nums; }
+@media (max-width: 899px) {
+  .wide-only { display: none; }
+  .picker select { width: 100%; }
+  .sheet .tape thead th { font-size: 15px; }
+  .tape i { display: block; margin: 0 auto 6px; }
+  .battles li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; }
+  .battles span { grid-column: 1; font-size: 14px; color: #4b5560; }
+  .battles b { grid-column: 2; grid-row: 1; }
+}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/BoardPage";
 import { listActivities, listAthletes } from "@/lib/data";
@@ -21,6 +22,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div><dd>{athlete.inShort ? within(CHALLENGES.short.start, CHALLENGES.short.end) : "Not in"}</dd><dt>TSW25K</dt></div>
           <div><dd>{athlete.inMain ? within(SEASON_START, SEASON_END) : "Not in"}</dd><dt>Mumbai Marathon</dt></div>
         </dl>
+        {(athlete.inShort || athlete.inMain) && <p className="weeks"><Link href={`/rivals?board=${athlete.inShort && todayIST() <= CHALLENGES.short.end || !athlete.inMain ? "short" : "main"}&a=${id}`}>Compare with a rival</Link></p>}
       </div>
       <div className="below">
         <section>
