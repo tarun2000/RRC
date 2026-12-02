@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Crown } from "./Crown";
 import { fmtDuration } from "@/lib/challenges";
 import type { BoardRow } from "@/lib/data";
 
@@ -14,7 +15,7 @@ function initials(name: string) {
   return ((w[0]?.[0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] ?? "")).toUpperCase();
 }
 
-export function Track({ rows, children }: { rows: BoardRow[]; children: ReactNode }) {
+export function Track({ rows, winners, children }: { rows: BoardRow[]; winners: string[]; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
   const hero = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; top: number } | null>(null);
@@ -63,7 +64,7 @@ export function Track({ rows, children }: { rows: BoardRow[]; children: ReactNod
             return (
               <li key={r.id} className="lane" data-lead={r.rank === 1 && r.seconds > 0 || undefined}
                 onMouseEnter={() => setHover(r.id)} onMouseLeave={() => setHover(null)}>
-                <Row r={r} lead={lead} />
+                <Row r={r} lead={lead} won={winners.includes(r.id)} />
                 <span className="strip" aria-hidden="true">
                   <span style={{ width: `${lead ? (r.seconds / lead) * 100 * t : 0}%` }} />
                 </span>
@@ -75,19 +76,19 @@ export function Track({ rows, children }: { rows: BoardRow[]; children: ReactNod
       {pack.length > 0 && (
         <section className="pack">
           <h2>Off the track</h2>
-          <ol>{pack.map((r) => <li key={r.id}><Row r={r} lead={lead} /></li>)}</ol>
+          <ol>{pack.map((r) => <li key={r.id}><Row r={r} lead={lead} won={winners.includes(r.id)} /></li>)}</ol>
         </section>
       )}
     </>
   );
 }
 
-function Row({ r, lead }: { r: BoardRow; lead: number }) {
+function Row({ r, lead, won }: { r: BoardRow; lead: number; won: boolean }) {
   return (
     <Link href={`/athlete/${r.id}`} className="row">
       <span className="lane-no">{r.rank}</span>
       <span className="who">
-        <b>{r.name}</b>
+        <b><span>{r.name}</span>{won && <Crown />}</b>
         <small>{r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}{!r.paid && ", fee pending"}</small>
       </span>
       <span className="time">

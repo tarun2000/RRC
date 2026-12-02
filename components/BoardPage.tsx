@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Crown } from "./Crown";
 import { Logo } from "./Logo";
 import { Track } from "./Track";
 import { getBoard, getWeeklyResults, listActivities } from "@/lib/data";
@@ -39,12 +40,14 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
   const weekPrize = mainRows ? prizes(CHALLENGES.main, CHALLENGES.main.fee * mainRows.filter((r) => r.paid).length).weekly : [];
   const settled = phase === "over" && (!c || today > addDays(end, GRACE_DAYS));
   const result = weekly?.results.find((r) => r.start === start);
+  // A crown means the result is in: a finished week, or a challenge past its grace period.
+  const crowned = c ? (settled ? winners.map((w) => w.id) : []) : result?.winner ? [result.winner] : [];
   const total = rows.reduce((s, r) => s + r.seconds, 0);
   const left = phase === "upcoming" ? daysBetween(today, start) : daysBetween(today, end) + 1;
 
   return (
     <main className="board" data-board={board}>
-      <Track key={`${board}-${start}`} rows={rows}>
+      <Track key={`${board}-${start}`} rows={rows} winners={crowned}>
         <Nav active={board} />
         <div className="title">
           <h1>{c ? c.name : `Week ${week.number} of ${week.total}`}</h1>
@@ -95,7 +98,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
               {weekly.results.map((r) => (
                 <li key={r.start}>
                   <Link href={`/weekly?week=${r.start}`}>{fmtDate(r.start)} to {fmtDate(r.end)}</Link>
-                  <span><b>{r.winner ? weekly.name.get(r.winner) ?? "Unknown" : r.tied.length ? `Tied: ${r.tied.map((t) => weekly.name.get(t)).join(", ")}` : "No eligible winner"}</b>{r.winner && !r.confirmed && <small> not confirmed yet</small>}</span>
+                  <span><b>{r.winner ? weekly.name.get(r.winner) ?? "Unknown" : r.tied.length ? `Tied: ${r.tied.map((t) => weekly.name.get(t)).join(", ")}` : "No eligible winner"}{r.winner && <Crown />}</b>{r.winner && !r.confirmed && <small> not confirmed yet</small>}</span>
                   <b>₹{weekPrize[r.number - 1]}</b>
                 </li>
               ))}

@@ -162,3 +162,8 @@ button { font: inherit; cursor: pointer; }
 .weeklist li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 12px 0; border-bottom: 1px solid rgb(255 255 255 / .2); }
 .weeklist small { opacity: .88; }
 .pending { font-weight: 400; }
+.crown { display: inline-block; height: .8em; width: auto; margin-left: .4em; fill: var(--lead); vertical-align: -.04em; }
+/* A long name shortens; its crown never gets cut off. */
+.row .who b { display: flex; align-items: center; }
+.who b span { overflow: hidden; text-overflow: ellipsis; }
+.who b .crown { flex: none; }
