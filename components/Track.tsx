@@ -88,7 +88,7 @@ function Row({ r, lead }: { r: BoardRow; lead: number }) {
       <span className="lane-no">{r.rank}</span>
       <span className="who">
         <b>{r.name}</b>
-        <small>{r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
+        <small>{r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}{!r.paid && ", fee pending"}</small>
       </span>
       <span className="time">
         <b>{fmtDuration(r.seconds)}</b>

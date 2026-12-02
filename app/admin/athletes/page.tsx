@@ -16,7 +16,7 @@ export default async function Page() {
         </section>
         <section>
           <h2>Entered athletes</h2>
-          <p style={{ marginBottom: 12 }}>Ticked challenges decide which boards they appear on and the size of each pool. Everyone is on the weekly board.</p>
+          <p style={{ marginBottom: 12 }}>Ticked challenges decide which boards they appear on and only paid entries count towards the pool. Everyone is on the weekly board.</p>
           {athletes.length === 0 && <p>Nobody yet.</p>}
           <ul className="list">
             {athletes.map((a) => (

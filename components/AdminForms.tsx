@@ -78,7 +78,7 @@ export function ActivityForm({ athletes, today, edit }: {
   );
 }
 
-export function AthleteForm({ athlete }: { athlete?: { id: string; name: string; inShort: boolean; inMain: boolean } }) {
+export function AthleteForm({ athlete }: { athlete?: { id: string; name: string; inShort: boolean; inMain: boolean; paidShort: boolean; paidMain: boolean } }) {
   const { state, pending, onSubmit } = useForm(saveAthlete);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state?.ok && !athlete) form.current?.reset(); }, [state, athlete]);
@@ -87,8 +87,12 @@ export function AthleteForm({ athlete }: { athlete?: { id: string; name: string;
       {athlete && <input type="hidden" name="id" value={athlete.id} />}
       {athlete ? <input name="name" aria-label="Name" defaultValue={athlete.name} maxLength={40} required />
         : <label className="field">Name<input name="name" maxLength={40} autoComplete="off" required /></label>}
-      <label className="check"><input type="checkbox" name="short" defaultChecked={athlete?.inShort ?? true} />TSW25K{!athlete && " (₹20)"}</label>
-      <label className="check"><input type="checkbox" name="main" defaultChecked={athlete?.inMain ?? true} />Mumbai Marathon{!athlete && " (₹101)"}</label>
+      {([["short", "paidShort", "TSW25K", "₹20", athlete?.inShort, athlete?.paidShort], ["main", "paidMain", "Mumbai Marathon", "₹101", athlete?.inMain, athlete?.paidMain]] as const).map(([n, p, label, fee, isIn, isPaid]) => (
+        <span key={n} className="entryfee">
+          <label className="check"><input type="checkbox" name={n} defaultChecked={isIn ?? true} />{label}</label>
+          <label className="check"><input type="checkbox" name={p} defaultChecked={isPaid ?? false} aria-label={`${label} ${fee} paid`} />{fee} paid</label>
+        </span>
+      ))}
       <button className={athlete ? "txt" : "btn"} disabled={pending}>{athlete ? "Save" : "Add athlete"}</button>
       {(state || !athlete) && <Msg state={state} />}
     </form>

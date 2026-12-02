@@ -13,7 +13,7 @@ const names = ["Bakra Bhai", "Aarav", "Meher", "Kabir", "Zoya", "Dev", "Ishaan",
 const sports = ["run", "run", "run", "ride", "swim", "football"];
 for (const [i, name] of names.entries()) {
   const id = randomUUID();
-  await c.execute({ sql: "INSERT INTO athletes VALUES (?,?,?,?)", args: [id, name, i % 4 === 3 ? 0 : 1, 1] });
+  await c.execute({ sql: "INSERT INTO athletes (id, name, in_short, in_main) VALUES (?,?,?,?)", args: [id, name, i % 4 === 3 ? 0 : 1, 1] });
   if (i === 9) continue;
   for (let d = 0; d < 19; d++) {
     if (rnd() > 0.65 - i * 0.05) continue;

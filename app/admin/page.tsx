@@ -3,7 +3,7 @@ import { AdminBar } from "@/components/AdminBar";
 import { ActivityForm, DeleteButton } from "@/components/AdminForms";
 import { requireAdmin } from "@/lib/auth";
 import { listActivities, listAthletes } from "@/lib/data";
-import { SPORT_LABEL, fmtDate, fmtDuration, todayIST } from "@/lib/challenges";
+import { SPORT_LABEL, WEIGHT, fmtDate, fmtDuration, todayIST } from "@/lib/challenges";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   await requireAdmin();
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             {acts.map((a) => (
               <li key={a.id} className="entry">
                 <span className="when">{fmtDate(a.date, true)}</span>
-                <span><b>{a.athlete}</b><small>{SPORT_LABEL[a.sport]}</small></span>
+                <span><b>{a.athlete}</b><small>{SPORT_LABEL[a.sport]}{WEIGHT[a.sport] !== 100 && `, counts ${WEIGHT[a.sport]}%`}</small></span>
                 <b>{fmtDuration(a.seconds)}</b>
                 <span className="acts">
                   <Link href={`/admin?edit=${a.id}`}>Edit</Link>

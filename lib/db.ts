@@ -14,6 +14,7 @@ const SCHEMA = [
      sport TEXT NOT NULL CHECK (sport IN ('run','swim','ride','football')),
      date TEXT NOT NULL, seconds INTEGER NOT NULL CHECK (seconds BETWEEN 1 AND 86400),
      link TEXT, created_by TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS weekly_winners (week_start TEXT PRIMARY KEY, athlete_id TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS activities_date ON activities (date, athlete_id)`,
 ];
 
@@ -24,6 +25,14 @@ async function open(): Promise<Client> {
   }
   const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
   await client.batch(SCHEMA, "write");
+  for (const col of ["paid_short", "paid_main"]) {
+    const { rows } = await client.execute("SELECT name FROM pragma_table_info('athletes')");
+    if (rows.some((r) => r.name === col)) continue;
+    await client.execute(`ALTER TABLE athletes ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`).catch((e) => {
+      // Another instance may have added it at the same moment.
+      if (!String(e).includes("duplicate column")) throw e;
+    });
+  }
   return client;
 }
 

@@ -1,23 +1,27 @@
 import "server-only";
 import { db } from "./db";
-import { rank, type BoardId, type Sport } from "./challenges";
+import { WEIGHT, rank, todayIST, weeklyResults, type BoardId, type Sport } from "./challenges";
 
-export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; logged: number };
+export type Athlete = { id: string; name: string; inShort: boolean; inMain: boolean; paidShort: boolean; paidMain: boolean; logged: number };
 export type Activity = {
   id: string; athleteId: string; athlete: string; sport: Sport; date: string; seconds: number;
   link: string | null;
 };
 
+// Built from constants, never from input.
+const COUNTED = `x.seconds * (CASE x.sport ${Object.entries(WEIGHT).map(([s, w]) => `WHEN '${s}' THEN ${w}`).join(" ")} END)`;
+
 export async function getBoard(board: BoardId, start: string, end: string) {
   const entered = board === "short" ? "AND a.in_short = 1" : board === "main" ? "AND a.in_main = 1" : "";
   const { rows } = await (await db()).execute({
-    sql: `SELECT a.id, a.name, COALESCE(SUM(x.seconds), 0) AS seconds, COUNT(x.id) AS count
+    sql: `SELECT a.id, a.name, a.paid_short, a.paid_main, COALESCE(SUM(${COUNTED}), 0) AS points, COUNT(x.id) AS count
           FROM athletes a LEFT JOIN activities x ON x.athlete_id = a.id AND x.date BETWEEN ? AND ?
           WHERE 1 = 1 ${entered} GROUP BY a.id ORDER BY a.name`,
     args: [start, end],
   });
   return rank(rows.map((r) => ({
-    id: String(r.id), name: String(r.name), seconds: Number(r.seconds), count: Number(r.count),
+    id: String(r.id), name: String(r.name), seconds: Math.round(Number(r.points) / 100), count: Number(r.count),
+    paid: board === "weekly" || !!(board === "short" ? r.paid_short : r.paid_main),
   })));
 }
 export type BoardRow = Awaited<ReturnType<typeof getBoard>>[number];
@@ -27,7 +31,7 @@ export async function listAthletes(): Promise<Athlete[]> {
     `SELECT a.*, COUNT(x.id) AS logged FROM athletes a LEFT JOIN activities x ON x.athlete_id = a.id
      GROUP BY a.id ORDER BY a.name COLLATE NOCASE`);
   return rows.map((r) => ({
-    id: String(r.id), name: String(r.name), inShort: !!r.in_short, inMain: !!r.in_main, logged: Number(r.logged),
+    id: String(r.id), name: String(r.name), inShort: !!r.in_short, inMain: !!r.in_main, paidShort: !!r.paid_short, paidMain: !!r.paid_main, logged: Number(r.logged),
   }));
 }
 
@@ -46,4 +50,26 @@ export async function listActivities(
     id: String(r.id), athleteId: String(r.athlete_id), athlete: String(r.athlete), sport: r.sport as Sport,
     date: String(r.date), seconds: Number(r.seconds), link: r.link ? String(r.link) : null,
   }));
+}
+
+export async function getWeeklyResults() {
+  const c = await db();
+  const [athletes, sums, fixed] = await Promise.all([
+    listAthletes(),
+    c.execute(`SELECT x.athlete_id AS id, x.date AS date, SUM(${COUNTED}) AS points FROM activities x GROUP BY x.athlete_id, x.date`),
+    c.execute("SELECT * FROM weekly_winners"),
+  ]);
+  const times = (start: string, end: string) => {
+    const m = new Map<string, number>();
+    for (const r of sums.rows) {
+      const d = String(r.date);
+      if (d >= start && d <= end) m.set(String(r.id), (m.get(String(r.id)) ?? 0) + Number(r.points));
+    }
+    return m;
+  };
+  const entrants = athletes.filter((a) => a.inMain && a.paidMain);
+  const name = new Map(athletes.map((a) => [a.id, a.name]));
+  const results = weeklyResults(todayIST(), times, new Set(entrants.map((a) => a.id)),
+    new Map(fixed.rows.map((r) => [String(r.week_start), String(r.athlete_id)])));
+  return { results, name, entrants };
 }

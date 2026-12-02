@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { checkLogin, endSession, requireAdmin, startSession } from "@/lib/auth";
-import { SEASON_END, SEASON_START, SPORTS, fmtDate, fmtDuration, isDate, todayIST, type Sport } from "@/lib/challenges";
+import { WEEKS, SEASON_END, SEASON_START, SPORTS, fmtDate, fmtDuration, isDate, todayIST, type Sport } from "@/lib/challenges";
 
 export type FormState = { error?: string; ok?: string; duplicate?: boolean; at?: number } | null;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -107,11 +107,12 @@ export async function saveAthlete(_: FormState, f: FormData): Promise<FormState>
   const id = str(f, "id");
   const name = str(f, "name");
   if (!name || name.length > 40) return { error: "Name needs 1–40 characters." };
-  const flags = [f.get("short") ? 1 : 0, f.get("main") ? 1 : 0];
+  const [short, main] = [f.get("short") ? 1 : 0, f.get("main") ? 1 : 0];
+  const flags = [short, main, short && f.get("paidShort") ? 1 : 0, main && f.get("paidMain") ? 1 : 0];
   const c = await db();
   try {
-    if (id) await c.execute({ sql: "UPDATE athletes SET name=?, in_short=?, in_main=? WHERE id=?", args: [name, ...flags, id] });
-    else await c.execute({ sql: "INSERT INTO athletes VALUES (?,?,?,?)", args: [randomUUID(), name, ...flags] });
+    if (id) await c.execute({ sql: "UPDATE athletes SET name=?, in_short=?, in_main=?, paid_short=?, paid_main=? WHERE id=?", args: [name, ...flags, id] });
+    else await c.execute({ sql: "INSERT INTO athletes (id, name, in_short, in_main, paid_short, paid_main) VALUES (?,?,?,?,?,?)", args: [randomUUID(), name, ...flags] });
   } catch (e) {
     if (String(e).includes("UNIQUE")) return { error: `There's already an athlete called ${name}.` };
     throw e;
@@ -127,5 +128,26 @@ export async function deleteAthlete(f: FormData) {
     sql: "DELETE FROM athletes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM activities WHERE athlete_id = athletes.id)",
     args: [str(f, "id")],
   });
+  refresh();
+}
+
+export async function confirmWeek(f: FormData) {
+  await requireAdmin();
+  const week = WEEKS.find((w) => w.start === str(f, "week"));
+  const athlete = str(f, "athlete");
+  if (!week || week.end >= todayIST()) return;
+  // Eligibility and the one-win rule are re-checked here, in the same statement as the write.
+  await (await db()).execute({
+    sql: `INSERT INTO weekly_winners SELECT ?, id FROM athletes
+          WHERE id = ? AND in_main = 1 AND paid_main = 1
+            AND NOT EXISTS (SELECT 1 FROM weekly_winners WHERE athlete_id = ? AND week_start <> ?)
+          ON CONFLICT (week_start) DO UPDATE SET athlete_id = excluded.athlete_id`,
+    args: [week.start, athlete, athlete, week.start],
+  });
+  refresh();
+}
+export async function reopenWeek(f: FormData) {
+  await requireAdmin();
+  await (await db()).execute({ sql: "DELETE FROM weekly_winners WHERE week_start = ?", args: [str(f, "week")] });
   refresh();
 }

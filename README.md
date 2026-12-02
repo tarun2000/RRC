@@ -16,4 +16,5 @@ Tables are created on first use. Redeploy after changing any of these values.
 
 ## Scoring
 Dates, fees and sports are in `lib/challenges.ts`. Days are IST, start and end dates both count.
-Weeks run Monday to Sunday within 14 Nov – 16 Jan. Equal times share a rank.
+Cycling counts 50%, swimming 150%. Week 1 is 14–22 Nov, then Monday to Sunday until 16 Jan.
+Only paid entries count towards a pool; the prize splits are in the same file. Equal times share a rank.
