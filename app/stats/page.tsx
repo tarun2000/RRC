@@ -16,7 +16,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const c = board === "weekly" ? null : CHALLENGES[board];
   const { start, end } = c ?? week;
   const last = clampDate(today, addDays(start, -1), end);
-  const [rows, acts] = await Promise.all([getBoard(board, start, end), listActivities({ start, end, board, limit: 100000 })]);
+  const [everyone, acts] = await Promise.all([getBoard(board, start, end), listActivities({ start, end, board, limit: 100000 })]);
+  // Same people who hold positions on the leaderboard, so places agree.
+  const rows = everyone.filter((r) => r.paid);
   const t = buildTrends(rows, acts, start, last);
   const name = new Map(rows.map((r) => [r.id, r.name]));
   const who = (ids: string[]) => ids.map((i) => name.get(i)).join(" and ");

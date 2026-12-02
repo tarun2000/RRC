@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Crown } from "./Crown";
-import { fmtDuration } from "@/lib/challenges";
+import { fmtDuration, ordinal } from "@/lib/challenges";
 import type { BoardRow } from "@/lib/data";
 
 const LANES = 8;
@@ -45,7 +45,9 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const lead = rows[0]?.seconds ?? 0;
+  const lead = Math.max(0, ...rows.filter((r) => r.paid).map((r) => r.seconds));
+  const longest = rows[0]?.seconds ?? 0; // may belong to someone unpaid
+  const label = (r: BoardRow) => (winners.includes(r.id) ? crown : undefined);
   const onTrack = rows.slice(0, LANES);
   const pack = rows.slice(LANES);
   const wide = !!size && size.w >= 900;
@@ -54,7 +56,7 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
     <>
       <div className="stage" ref={stage}>
         {size && wide && (
-          <Oval {...size} rows={onTrack} lead={lead} t={t} hover={hover} />
+          <Oval {...size} rows={onTrack} lead={longest} t={t} hover={hover} />
         )}
         <div className="hero" ref={hero}>{children}</div>
         <ol className="lanes">
@@ -62,11 +64,11 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
             const r = onTrack[i];
             if (!r) return <li key={i} className="lane empty" aria-hidden="true"><span className="lane-no">{i + 1}</span></li>;
             return (
-              <li key={r.id} className="lane" data-lead={r.rank === 1 && r.seconds > 0 || undefined}
+              <li key={r.id} className="lane" data-lead={r.rank === 1 && r.seconds > 0 || undefined} data-unpaid={!r.paid || undefined}
                 onMouseEnter={() => setHover(r.id)} onMouseLeave={() => setHover(null)}>
-                <Row r={r} lead={lead} crown={winners.includes(r.id) ? crown : undefined} />
+                <Row r={r} lead={lead} crown={label(r)} />
                 <span className="strip" aria-hidden="true">
-                  <span style={{ width: `${lead ? (r.seconds / lead) * 100 * t : 0}%` }} />
+                  <span style={{ width: `${longest ? (r.seconds / longest) * 100 * t : 0}%` }} />
                 </span>
               </li>
             );
@@ -76,7 +78,7 @@ export function Track({ rows, winners, crown, children }: { rows: BoardRow[]; wi
       {pack.length > 0 && (
         <section className="pack">
           <h2>Off the track</h2>
-          <ol>{pack.map((r) => <li key={r.id}><Row r={r} lead={lead} crown={winners.includes(r.id) ? crown : undefined} /></li>)}</ol>
+          <ol>{pack.map((r) => <li key={r.id} data-unpaid={!r.paid || undefined}><Row r={r} lead={lead} crown={label(r)} /></li>)}</ol>
         </section>
       )}
     </>
@@ -89,11 +91,11 @@ function Row({ r, lead, crown }: { r: BoardRow; lead: number; crown?: string }) 
       <span className="lane-no">{r.rank}</span>
       <span className="who">
         <b><span>{r.name}</span>{crown && <Crown label={crown} />}</b>
-        <small>{r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}{!r.paid && ", fee pending"}</small>
+        <small>{!r.paid ? `${r.entered ? "Fee pending" : "Not entered"}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
       </span>
       <span className="time">
         <b>{fmtDuration(r.seconds)}</b>
-        <small>{r.seconds === lead ? (lead ? "Leading" : "") : `${fmtDuration(lead - r.seconds)} behind`}</small>
+        <small>{r.seconds === lead ? (!lead ? "" : r.paid ? "Leading" : "Level with the leader") : r.seconds > lead ? `${fmtDuration(r.seconds - lead)} ahead` : `${fmtDuration(lead - r.seconds)} behind`}</small>
       </span>
     </Link>
   );
@@ -128,7 +130,7 @@ function Oval({ w, top, rows, lead, t, hover }: {
         } else [x, y] = [cx + r, cy - (m - straight - bend)];
         const first = row.rank === 1 && row.seconds > 0;
         return (
-          <g key={row.id} className={`runner${first ? " first" : ""}${hover === row.id ? " on" : ""}`}>
+          <g key={row.id} className={`runner${first ? " first" : ""}${row.paid ? "" : " unpaid"}${hover === row.id ? " on" : ""}`}>
             <path className="trail" d={line(r, START_X)} strokeWidth={ROW} strokeDasharray={`${d} 99999`} />
             <circle cx={x} cy={y} r={19} />
             <text x={x} y={y} dy=".36em">{initials(row.name)}</text>

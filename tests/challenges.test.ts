@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { WEEKS, counted, prizes, weeklyResults, weekOf, rank, todayIST, isDate, fmtDuration, phaseOf, CHALLENGES } from "../lib/challenges.ts";
+import { WEEKS, ordinal, counted, prizes, weeklyResults, weekOf, rank, todayIST, isDate, fmtDuration, phaseOf, CHALLENGES } from "../lib/challenges.ts";
 
 test("week 1 is 14–22 Nov, then Mon–Sun, trimmed at the end", () => {
   assert.deepEqual([weekOf("2026-11-20").start, weekOf("2026-11-20").end, weekOf("2026-11-20").prev], ["2026-11-14", "2026-11-22", null]);
@@ -32,7 +32,13 @@ test("today flips at midnight IST", () => {
   assert.equal(todayIST(new Date("2026-12-01T18:30:00Z")), "2026-12-02");
 });
 test("ties share a rank", () => {
-  assert.deepEqual(rank([{ seconds: 5 }, { seconds: 9 }, { seconds: 9 }]).map((r) => r.rank), [1, 1, 3]);
+  const paid = true;
+  assert.deepEqual(rank([{ seconds: 5, paid }, { seconds: 9, paid }, { seconds: 9, paid }]).map((r) => r.rank), [1, 1, 3]);
+});
+test("unpaid athletes hold no position and don't push anyone down", () => {
+  const r = rank([{ seconds: 9, paid: true }, { seconds: 10, paid: false }, { seconds: 5, paid: true }, { seconds: 5, paid: false }]);
+  assert.deepEqual(r.map((x) => [x.seconds, x.rank, x.wouldBe]), [[10, null, 1], [9, 1, 1], [5, 2, 2], [5, null, 2]]);
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st"]);
 });
 test("formatting and validation", () => {
   assert.equal(fmtDuration(90061), "25:01:01");

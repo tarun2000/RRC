@@ -30,9 +30,10 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
   const { start, end } = c ?? week;
   const phase = phaseOf(start, end, today);
   const [rows, recent, weekly, mainRows] = await Promise.all([
-    getBoard(board, start, end), listActivities({ start, end, board, limit: 12 }),
+    getBoard(board, start, end), listActivities({ start, end, limit: 12 }),
     board === "weekly" ? getWeeklyResults() : null, board === "weekly" ? getBoard("main", SEASON_START, SEASON_START) : null,
   ]);
+  const entrants = rows.filter((r) => r.entered);
   const started = rows.filter((r) => r.seconds > 0);
   const winners = started.filter((r) => r.rank === 1);
   const pool = c ? c.fee * rows.filter((r) => r.paid).length : 0;
@@ -42,7 +43,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
   const result = weekly?.results.find((r) => r.start === start);
   // Challenges crown whoever is first right now; weeks crown the winner once the week is over.
   const crowned = c ? winners.map((w) => w.id) : result?.winner ? [result.winner] : [];
-  const total = rows.reduce((s, r) => s + r.seconds, 0);
+  const total = entrants.reduce((s, r) => s + r.seconds, 0);
   const left = phase === "upcoming" ? daysBetween(today, start) : daysBetween(today, end) + 1;
 
   return (
@@ -68,7 +69,7 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
               <dt>{phase === "over" ? `ended ${fmtDate(end)}` : `${left === 1 ? "day" : "days"} ${phase === "upcoming" ? "to go" : "left"}`}</dt>
             </div>
             {c && <div><dd>₹{pool.toLocaleString("en-IN")}</dd><dt>pool, {rows.filter((r) => r.paid).length} paid</dt></div>}
-            <div><dd>{c ? rows.length : `${started.length}/${rows.length}`}</dd><dt>{c ? "entered" : "have moved"}</dt></div>
+            <div><dd>{c ? entrants.length : `${started.length}/${rows.length}`}</dd><dt>{c ? "entered" : "have moved"}</dt></div>
             <div><dd>{Math.floor(total / 3600)}h</dd><dt>logged together</dt></div>
           </dl>
           {c && <p className="weeks"><Link href={`/stats?board=${board}`}>See who led when</Link></p>}

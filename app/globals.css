@@ -100,6 +100,7 @@ h2 { font-size: 24px; font-weight: 750; font-stretch: 112%; margin-bottom: 18px;
   .log .d { grid-column: 1; grid-row: 2; font-size: 14px; }
   .log .s { grid-column: 2; grid-row: 2; font-size: 14px; text-align: right; }
   .log b { grid-column: 2; grid-row: 1; }
+  .pack .row { height: 66px; padding: 0; }
   .pack, .plain > .title { padding: 40px 20px 0; }
   .foot { padding: 20px 20px 32px; }
 }
@@ -248,3 +249,12 @@ button { font: inherit; cursor: pointer; }
   .battles span { grid-column: 1; font-size: 14px; color: #4b5560; }
   .battles b { grid-column: 2; grid-row: 1; }
 }
+
+/* Not paid: shown in place, outside the numbering. */
+.runner.unpaid circle { fill: var(--surface); stroke: var(--line); stroke-width: 2; stroke-dasharray: 4 3; }
+.runner.unpaid text { fill: var(--line); }
+.runner.unpaid .trail { opacity: .06; }
+.runner.unpaid.on .trail { opacity: .25; }
+[data-unpaid] .row b { font-weight: 500; }
+.who small { display: block; overflow: hidden; text-overflow: ellipsis; }
+[data-unpaid] .strip span { background: none; border-bottom-style: dashed; border-bottom-width: 4px; }

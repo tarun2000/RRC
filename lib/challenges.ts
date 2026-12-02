@@ -114,12 +114,19 @@ export function fmtDuration(sec: number): string {
   const s = sec % 60;
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
-/** Equal time shares a rank; the next rank is skipped (1, 1, 3). */
-export function rank<T extends { seconds: number }>(rows: T[]): (T & { rank: number })[] {
-  const sorted = [...rows].sort((a, b) => b.seconds - a.seconds);
-  let r = 0;
-  return sorted.map((row, i) => {
-    if (i === 0 || row.seconds !== sorted[i - 1].seconds) r = i + 1;
-    return { ...row, rank: r };
-  });
+export function ordinal(n: number) {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+  return `${n}${s}`;
+}
+/**
+ * Only paid athletes hold a position; equal time shares one and the next is skipped (1, 1, 3).
+ * Everyone else sits where their time puts them, with the position they would have if they paid.
+ */
+export function rank<T extends { seconds: number; paid: boolean }>(rows: T[]): (T & { rank: number | null; wouldBe: number })[] {
+  return [...rows]
+    .sort((a, b) => b.seconds - a.seconds || Number(b.paid) - Number(a.paid))
+    .map((row) => {
+      const place = 1 + rows.filter((r) => r.paid && r.seconds > row.seconds).length;
+      return { ...row, rank: row.paid ? place : null, wouldBe: place };
+    });
 }

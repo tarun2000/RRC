@@ -16,7 +16,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const board = q.board === "main" || q.board === "short" ? q.board : today <= CHALLENGES.short.end ? "short" : "main";
   const c = CHALLENGES[board];
   const last = clampDate(today, addDays(c.start, -1), c.end);
-  const [rows, acts] = await Promise.all([getBoard(board, c.start, c.end), listActivities({ start: c.start, end: c.end, board, limit: 100000 })]);
+  const [everyone, acts] = await Promise.all([getBoard(board, c.start, c.end), listActivities({ start: c.start, end: c.end, board, limit: 100000 })]);
+  const rows = everyone.filter((r) => r.entered);
   const t = buildTrends(rows, acts, c.start, last);
   const pairs = closestPairs(t.series);
   const find = (id?: string) => t.series.find((s) => s.id === id);

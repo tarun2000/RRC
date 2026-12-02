@@ -11,16 +11,17 @@ export type Activity = {
 // Built from constants, never from input.
 const COUNTED = `x.seconds * (CASE x.sport ${Object.entries(WEIGHT).map(([s, w]) => `WHEN '${s}' THEN ${w}`).join(" ")} END)`;
 
+/** Everyone, including people who haven't paid or entered; see `rank` for how they are placed. */
 export async function getBoard(board: BoardId, start: string, end: string) {
-  const entered = board === "short" ? "AND a.in_short = 1" : board === "main" ? "AND a.in_main = 1" : "";
   const { rows } = await (await db()).execute({
-    sql: `SELECT a.id, a.name, a.paid_short, a.paid_main, COALESCE(SUM(${COUNTED}), 0) AS points, COUNT(x.id) AS count
+    sql: `SELECT a.id, a.name, a.in_short, a.in_main, a.paid_short, a.paid_main, COALESCE(SUM(${COUNTED}), 0) AS points, COUNT(x.id) AS count
           FROM athletes a LEFT JOIN activities x ON x.athlete_id = a.id AND x.date BETWEEN ? AND ?
-          WHERE 1 = 1 ${entered} GROUP BY a.id ORDER BY a.name`,
+          GROUP BY a.id ORDER BY a.name`,
     args: [start, end],
   });
   return rank(rows.map((r) => ({
     id: String(r.id), name: String(r.name), seconds: Math.round(Number(r.points) / 100), count: Number(r.count),
+    entered: board === "weekly" || !!(board === "short" ? r.in_short : r.in_main),
     paid: board === "weekly" || !!(board === "short" ? r.paid_short : r.paid_main),
   })));
 }
