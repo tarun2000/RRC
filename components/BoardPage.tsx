@@ -8,9 +8,9 @@ import {
   todayIST, weekOf, type BoardId,
 } from "@/lib/challenges";
 
-const TABS = [["weekly", "/weekly", "Weekly"], ["short", "/short", "TSW25K"], ["main", "/", "Mumbai Marathon"]] as const;
+const TABS = [["weekly", "/weekly", "Weekly"], ["short", "/short", "TSW25K"], ["main", "/", "Mumbai Marathon"], ["stats", "/stats", "Stats"]] as const;
 
-export function Nav({ active }: { active?: BoardId }) {
+export function Nav({ active }: { active?: BoardId | "stats" }) {
   return (
     <header className="nav">
       <Link href="/" aria-label="RRC home"><Logo /></Link>
@@ -71,11 +71,13 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
             <div><dd>{c ? rows.length : `${started.length}/${rows.length}`}</dd><dt>{c ? "entered" : "have moved"}</dt></div>
             <div><dd>{Math.floor(total / 3600)}h</dd><dt>logged together</dt></div>
           </dl>
+          {c && <p className="weeks"><Link href={`/stats?board=${board}`}>See who led when</Link></p>}
           {!c && (
             <p className="weeks">
               {week.prev ? <Link href={`/weekly?week=${week.prev}`}>Previous week</Link> : <span>Previous week</span>}
               {week.next && week.next <= today
                 ? <Link href={`/weekly?week=${week.next}`}>Next week</Link> : <span>Next week</span>}
+              <Link href={`/stats?board=weekly&week=${start}`}>See who led when</Link>
             </p>
           )}
         </div>
