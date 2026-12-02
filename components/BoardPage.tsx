@@ -40,14 +40,14 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
   const weekPrize = mainRows ? prizes(CHALLENGES.main, CHALLENGES.main.fee * mainRows.filter((r) => r.paid).length).weekly : [];
   const settled = phase === "over" && (!c || today > addDays(end, GRACE_DAYS));
   const result = weekly?.results.find((r) => r.start === start);
-  // A crown means the result is in: a finished week, or a challenge past its grace period.
-  const crowned = c ? (settled ? winners.map((w) => w.id) : []) : result?.winner ? [result.winner] : [];
+  // Challenges crown whoever is first right now; weeks crown the winner once the week is over.
+  const crowned = c ? winners.map((w) => w.id) : result?.winner ? [result.winner] : [];
   const total = rows.reduce((s, r) => s + r.seconds, 0);
   const left = phase === "upcoming" ? daysBetween(today, start) : daysBetween(today, end) + 1;
 
   return (
     <main className="board" data-board={board}>
-      <Track key={`${board}-${start}`} rows={rows} winners={crowned}>
+      <Track key={`${board}-${start}`} rows={rows} winners={crowned} crown={c && !settled ? "Leader" : "Winner"}>
         <Nav active={board} />
         <div className="title">
           <h1>{c ? c.name : `Week ${week.number} of ${week.total}`}</h1>
