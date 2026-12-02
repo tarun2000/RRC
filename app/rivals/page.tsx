@@ -33,10 +33,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
 
   const name = (s: "a" | "b") => (s === "a" ? a! : b!).name;
   const shift = duel ? (gap >= 0 ? duel.recent.b - duel.recent.a : duel.recent.a - duel.recent.b) : 0;
+  const before = duel ? duel.gap[t.days.length - 1 - duel.recent.days] ?? 0 : 0;
   const ahead = gap >= 0 ? "a" : "b", behind = gap >= 0 ? "b" : "a";
   const story = !duel ? "" : today > c.end
     ? (gap === 0 ? "They finished level." : `${name(ahead)} finished ahead.`)
     : gap === 0 ? "Dead level. The next activity decides it."
+    : Math.sign(before) === -Math.sign(gap) ? `${name(ahead)} was ${fmtDuration(Math.abs(before))} behind ${days(duel.recent.days)} ago and has turned it around.`
     : shift > 0 ? `${name(behind)} took ${fmtDuration(shift)} off the gap in the last ${days(duel.recent.days)}.`
     : shift < 0 ? `${name(ahead)} pulled ${fmtDuration(-shift)} further away in the last ${days(duel.recent.days)}.`
     : `The gap hasn’t moved in the last ${days(duel.recent.days)}.`;
