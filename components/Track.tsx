@@ -1,0 +1,140 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { fmtDuration } from "@/lib/challenges";
+import type { BoardRow } from "@/lib/data";
+
+const LANES = 8;
+const ROW = 66;
+const START_X = 440;
+const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function initials(name: string) {
+  const w = name.split(/\s+/);
+  return ((w[0]?.[0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] ?? "")).toUpperCase();
+}
+
+export function Track({ rows, children }: { rows: BoardRow[]; children: ReactNode }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; top: number } | null>(null);
+  const [t, setT] = useState(0);
+  const [hover, setHover] = useState<string | null>(null);
+
+  useIsoLayout(() => {
+    const measure = () =>
+      stage.current && hero.current && setSize({ w: stage.current.clientWidth, top: hero.current.offsetHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage.current!);
+    ro.observe(hero.current!);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setT(1);
+    let id = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / 1500));
+      setT(1 - (1 - p) ** 4);
+      if (p < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const lead = rows[0]?.seconds ?? 0;
+  const onTrack = rows.slice(0, LANES);
+  const pack = rows.slice(LANES);
+  const wide = !!size && size.w >= 900;
+
+  return (
+    <>
+      <div className="stage" ref={stage}>
+        {size && wide && (
+          <Oval {...size} rows={onTrack} lead={lead} t={t} hover={hover} />
+        )}
+        <div className="hero" ref={hero}>{children}</div>
+        <ol className="lanes">
+          {Array.from({ length: LANES }, (_, i) => {
+            const r = onTrack[i];
+            if (!r) return <li key={i} className="lane empty" aria-hidden="true"><span className="lane-no">{i + 1}</span></li>;
+            return (
+              <li key={r.id} className="lane" data-lead={r.rank === 1 && r.seconds > 0 || undefined}
+                onMouseEnter={() => setHover(r.id)} onMouseLeave={() => setHover(null)}>
+                <Row r={r} lead={lead} />
+                <span className="strip" aria-hidden="true">
+                  <span style={{ width: `${lead ? (r.seconds / lead) * 100 * t : 0}%` }} />
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {pack.length > 0 && (
+        <section className="pack">
+          <h2>Off the track</h2>
+          <ol>{pack.map((r) => <li key={r.id}><Row r={r} lead={lead} /></li>)}</ol>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Row({ r, lead }: { r: BoardRow; lead: number }) {
+  return (
+    <Link href={`/athlete/${r.id}`} className="row">
+      <span className="lane-no">{r.rank}</span>
+      <span className="who">
+        <b>{r.name}</b>
+        <small>{r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
+      </span>
+      <span className="time">
+        <b>{fmtDuration(r.seconds)}</b>
+        <small>{r.seconds === lead ? (lead ? "Leading" : "") : `${fmtDuration(lead - r.seconds)} behind`}</small>
+      </span>
+    </Link>
+  );
+}
+
+function Oval({ w, top, rows, lead, t, hover }: {
+  w: number; top: number; rows: BoardRow[]; lead: number; t: number; hover: string | null;
+}) {
+  const r0 = 110;
+  const cx = Math.max(START_X + 60, w - r0 - LANES * ROW - 56);
+  const cy = top - r0;
+  const line = (r: number, from = 0) => `M${from} ${cy + r}H${cx}A${r} ${r} 0 0 0 ${cx + r} ${cy}V-20`;
+  const outer = r0 + LANES * ROW;
+  // Everyone is measured on the same scale: the leader nearly fills the inside lane.
+  const reach = (cx - START_X + (Math.PI / 2) * (r0 + ROW / 2) + cy) * 0.84;
+
+  return (
+    <svg className="oval" width={w} height={top + LANES * ROW} aria-hidden="true">
+      <path className="surface" d={`${line(r0)}H${cx + outer}V${cy}A${outer} ${outer} 0 0 1 ${cx} ${cy + outer}H0Z`} />
+      <path className="start" d={`M${START_X} ${top}v${LANES * ROW}`} />
+      {rows.map((row, i) => {
+        const r = r0 + (i + 0.5) * ROW;
+        const d = (lead ? row.seconds / lead : 0) * reach * t;
+        const straight = cx - START_X;
+        const bend = (Math.PI / 2) * r;
+        const m = Math.max(d, 28); // keep the marker clear of the times
+        let x, y;
+        if (m <= straight) [x, y] = [START_X + m, cy + r];
+        else if (m <= straight + bend) {
+          const a = (m - straight) / r;
+          [x, y] = [cx + r * Math.sin(a), cy + r * Math.cos(a)];
+        } else [x, y] = [cx + r, cy - (m - straight - bend)];
+        const first = row.rank === 1 && row.seconds > 0;
+        return (
+          <g key={row.id} className={`runner${first ? " first" : ""}${hover === row.id ? " on" : ""}`}>
+            <path className="trail" d={line(r, START_X)} strokeWidth={ROW} strokeDasharray={`${d} 99999`} />
+            <circle cx={x} cy={y} r={19} />
+            <text x={x} y={y} dy=".36em">{initials(row.name)}</text>
+          </g>
+        );
+      })}
+      {Array.from({ length: LANES + 1 }, (_, i) => <path key={i} className="line" d={line(r0 + i * ROW)} />)}
+    </svg>
+  );
+}

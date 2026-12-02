@@ -1,0 +1,53 @@
+import { notFound } from "next/navigation";
+import { Nav } from "@/components/BoardPage";
+import { listActivities, listAthletes } from "@/lib/data";
+import { CHALLENGES, SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, fmtDate, fmtDuration, todayIST, weekOf } from "@/lib/challenges";
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const athlete = (await listAthletes()).find((a) => a.id === id);
+  if (!athlete) notFound();
+  const acts = await listActivities({ athleteId: id, start: SEASON_START, end: SEASON_END });
+  const sum = (l: typeof acts) => l.reduce((s, a) => s + a.seconds, 0);
+  const within = (s: string, e: string) => fmtDuration(sum(acts.filter((a) => a.date >= s && a.date <= e)));
+  const wk = weekOf(todayIST());
+  return (
+    <main className="board plain" data-board="main">
+      <Nav />
+      <div className="title">
+        <h1>{athlete.name}</h1>
+        <dl className="stats">
+          <div><dd>{within(wk.start, wk.end)}</dd><dt>this week</dt></div>
+          <div><dd>{athlete.inShort ? within(CHALLENGES.short.start, CHALLENGES.short.end) : "Not in"}</dd><dt>TSW25K</dt></div>
+          <div><dd>{athlete.inMain ? within(SEASON_START, SEASON_END) : "Not in"}</dd><dt>Mumbai Marathon</dt></div>
+        </dl>
+      </div>
+      <div className="below">
+        <section>
+          <h2>Every activity</h2>
+          {acts.length === 0 ? <p>Nothing logged yet.</p> : (
+            <ul className="log">
+              {acts.map((a) => (
+                <li key={a.id}>
+                  <span className="d">{fmtDate(a.date, true)}</span>
+                  <span>{SPORT_LABEL[a.sport]}</span>
+                  <span className="s">{a.link && <a href={a.link} target="_blank" rel="noopener noreferrer">Strava</a>}</span>
+                  <b>{fmtDuration(a.seconds)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="rules">
+          <h2>By sport</h2>
+          <dl>
+            {SPORTS.map((s) => [
+              <dt key={s}>{SPORT_LABEL[s]}</dt>,
+              <dd key={s + "v"}>{fmtDuration(sum(acts.filter((a) => a.sport === s)))}</dd>,
+            ])}
+          </dl>
+        </section>
+      </div>
+    </main>
+  );
+}
