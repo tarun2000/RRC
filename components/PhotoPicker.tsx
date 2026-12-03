@@ -53,6 +53,7 @@ export function PhotoPicker({ id, name, photo }: { id: string; name: string; pho
   return (
     <div className="photo" aria-busy={pending}>
       <Avatar name={name} photo={photo} />
+      <div className="photobtns">
       <input ref={input} type="file" accept="image/*" hidden
         onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="txt" disabled={pending} aria-label={`${photo ? "Change" : "Add"} photo for ${name}`}
@@ -65,6 +66,7 @@ export function PhotoPicker({ id, name, photo }: { id: string; name: string; pho
             try { await removePhoto(f); setState(null); } catch { setState({ error: "The photo wasn't removed. Try again." }); }
           })}>Remove photo</button>
       )}
+      </div>
       {state?.error && <p className="msg err" role="alert">{state.error}</p>}
     </div>
   );
