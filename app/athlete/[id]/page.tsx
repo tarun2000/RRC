@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/BoardPage";
+import { Hat } from "@/components/Festive";
+import { seasonOf } from "@/lib/season";
 import { Avatar } from "@/components/Avatar";
 import { listActivities, listAthletes } from "@/lib/data";
-import { CHALLENGES, WEIGHT, counted, SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, fmtDate, fmtDuration, todayIST, weekOf } from "@/lib/challenges";
+import { CHALLENGES, WEIGHT, addDays, counted, SEASON_END, SEASON_START, SPORTS, SPORT_LABEL, fmtDate, fmtDuration, todayIST, weekOf } from "@/lib/challenges";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -13,11 +15,18 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const sum = (l: typeof acts) => Math.round(l.reduce((s, a) => s + counted(a.sport, a.seconds), 0));
   const within = (s: string, e: string) => fmtDuration(sum(acts.filter((a) => a.date >= s && a.date <= e)));
   const wk = weekOf(todayIST());
+  const season = seasonOf();
+  const recent = acts.filter((a) => a.date > addDays(todayIST(), -7)).length;
+  const count = (n: number) => `${n} ${n === 1 ? "activity" : "activities"}`;
+  const cheer = season === "christmas"
+    ? recent ? `Santa’s list: nice. ${count(recent)} in the last 7 days.` : "Santa’s list: under review. Nothing in the last 7 days, but there’s still time."
+    : season === "newyear" ? acts.length ? `${count(acts.length)} since November. Take that into 2027.` : "A clean slate for 2027. Very clean." : null;
   return (
     <main className="board plain" data-board="main">
       <Nav />
       <div className="title">
-        {athlete.photo && <Avatar name={athlete.name} photo={athlete.photo} />}
+        {(athlete.photo || season) && <span className="hatted"><Avatar name={athlete.name} photo={athlete.photo} /><Hat /></span>}
+        {cheer && <p className="cheer">{cheer}</p>}
         <h1>{athlete.name}</h1>
         <dl className="stats">
           <div><dd>{within(wk.start, wk.end)}</dd><dt>this week</dt></div>

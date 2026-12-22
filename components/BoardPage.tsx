@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Crown } from "./Crown";
 import { Logo } from "./Logo";
+import { greeting, seasonOf } from "@/lib/season";
 import { Track } from "./Track";
 import { getBoard, getRepeatWins, getSplits, getWeeklyResults, listActivities } from "@/lib/data";
 import {
@@ -25,6 +26,7 @@ export function Nav({ active }: { active?: BoardId | "stats" | "rivals" | "winni
 
 export async function BoardPage({ board, week: weekParam }: { board: BoardId; week?: string }) {
   const today = todayIST();
+  const season = seasonOf();
   const week = weekOf(weekParam && isDate(weekParam) ? weekParam : today);
   const c = board === "weekly" ? null : CHALLENGES[board];
   const { start, end } = c ?? week;
@@ -48,9 +50,10 @@ export async function BoardPage({ board, week: weekParam }: { board: BoardId; we
 
   return (
     <main className="board" data-board={board}>
-      <Track chase={!!c} key={`${board}-${start}`} rows={rows} winners={crowned} crown={c && !settled ? "Leader" : "Winner"}>
+      <Track season={season} chase={!!c} key={`${board}-${start}`} rows={rows} winners={crowned} crown={c && !settled ? "Leader" : "Winner"}>
         <Nav active={board} />
         <div className="title">
+          {season && <p className="cheer">{greeting(season)}</p>}
           <h1>{c ? c.name : `Week ${week.number} of ${week.total}`}</h1>
           <p className="brief">
             {c && settled && winners.length > 0 && (

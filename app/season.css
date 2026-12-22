@@ -1,0 +1,82 @@
+/* Christmas and New Year. Everything here hangs off html[data-season], which lib/season.ts sets by date. */
+.hat, .logohat { display: none; }
+html[data-season] .hat { display: block; overflow: visible; }
+html[data-season="christmas"] .hat-party, html[data-season="newyear"] .hat-santa { display: none; }
+html[data-season] .logohat { display: block; }
+html[data-season] .logo { overflow: visible; }
+
+/* The boards swap their paint: cranberry on pine, pine on cranberry, ice at midnight. */
+html[data-season="christmas"] { --wrap: #1f6b45; --wrap2: #2a8557; }
+html[data-season="christmas"] body { background: #0c3325; }
+[data-season="christmas"] .board[data-board="main"] { --surface: #a8231f; --infield: #0c3325; }
+[data-season="christmas"] .board[data-board="short"] { --surface: #1c6843; --infield: #571017; }
+[data-season="christmas"] .board[data-board="weekly"] { --surface: #28649c; --infield: #0c2145; }
+html[data-season="newyear"] { --wrap: #b32a68; --wrap2: #cf3c7e; }
+html[data-season="newyear"] body { background: #100d26; }
+[data-season="newyear"] .board[data-board="main"] { --surface: #3d318c; --infield: #100d26; }
+[data-season="newyear"] .board[data-board="short"] { --surface: #7f2059; --infield: #1b0a1f; }
+[data-season="newyear"] .board[data-board="weekly"] { --surface: #146069; --infield: #07181f; }
+[data-season="newyear"] .board .line { stroke: #ffe291; }
+
+.lights { position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 38px; overflow: hidden; display: flex; pointer-events: none; }
+.lights svg { flex: none; }
+.bulb { transform-origin: 32px 10px; animation: twinkle 2.6s ease-in-out infinite; }
+.k0 { fill: #ffd43b; } .k1 { fill: #ff5a4f; animation-delay: -.5s; } .k2 { fill: #7dffb0; animation-delay: -1.1s; } .k3 { fill: #fff; animation-delay: -1.6s; } .k4 { fill: #7cc8ff; animation-delay: -2.1s; }
+[data-season="newyear"] :is(.k1, .k3) { fill: #ffd43b; } [data-season="newyear"] .k2 { fill: #ff7db0; }
+@keyframes twinkle { 50% { opacity: .5; } }
+.lanelight { animation: twinkle 2.6s ease-in-out infinite; }
+html[data-season] :is(.hero, .plain > .nav, .deskhead) { padding-top: 48px; }
+
+.cheer { color: var(--lead); font-size: 19px; font-weight: 650; line-height: 1.3; margin-bottom: 14px; max-width: 40ch; text-wrap: balance; }
+.hatted { position: relative; display: block; }
+.row .hatted { display: none; }
+[data-pics] .row .hatted { display: block; }
+.hatted .hat { position: absolute; width: 68%; left: 32%; top: -28%; transform: rotate(16deg); filter: drop-shadow(0 1px 1px rgb(0 0 0 / .35)); }
+.title > .hatted { width: 112px; margin-bottom: 20px; }
+.title > .hatted .avatar { width: 112px; height: 112px; }
+.guest .lane-no { opacity: .7; }
+.guest .row { cursor: default; }
+.guest .row:hover .who b { text-decoration: none; }
+.guest .avatar { background: #fff; }
+
+.fall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.giftbox { position: fixed; z-index: 6; right: 18px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.gift { width: 60px; height: 60px; padding: 4px; border: 0; background: none; filter: drop-shadow(0 4px 8px rgb(0 0 0 / .4)); animation: rattle 7s 5s infinite; }
+.gift svg { overflow: visible; display: block; }
+.lid { transform-origin: 6px 22px; transition: transform .2s; }
+.gift:hover .lid, .gift[aria-expanded="true"] .lid { transform: rotate(-16deg) translateY(-4px); }
+@keyframes rattle { 0%, 8%, 100% { transform: none; } 2%, 6% { transform: rotate(-7deg); } 4% { transform: rotate(7deg); } }
+.giftcard { width: min(300px, calc(100vw - 36px)); background: #fff; color: var(--ink); border-radius: 10px; padding: 16px 18px 12px; box-shadow: 0 10px 34px rgb(0 0 0 / .35); }
+.giftcard p { font-weight: 650; line-height: 1.35; }
+.giftcard p + p { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 8px; font-weight: 450; }
+.giftcard button { background: none; border: 0; padding: 8px 0; font-size: 14px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.giftcard :focus-visible { outline-color: #a8231f; }
+html[data-season] .foot { padding-bottom: 92px; }
+
+.dash { position: fixed; z-index: 5; bottom: 0; left: 0; pointer-events: none; animation: across 8s linear both; }
+.dash svg { display: block; overflow: visible; }
+.shout { position: absolute; bottom: 100%; left: 50%; white-space: nowrap; background: #fff; color: var(--ink); font-size: 14px; font-weight: 650; padding: 7px 12px; border-radius: 8px; margin-bottom: 8px; }
+.santa .shout { left: 60px; transform: translateX(-50%); }
+.santa svg { animation: bob .36s ease-in-out infinite alternate; }
+.leg { transform-box: fill-box; transform-origin: 50% 0; animation: stride .36s ease-in-out infinite alternate; }
+.leg.back { animation-direction: alternate-reverse; }
+.arm { transform-box: fill-box; transform-origin: 90% 0; animation: stride .36s ease-in-out infinite alternate-reverse; }
+.y26 { color: #b9b5d6; animation-duration: 10s; bottom: 6px; }
+.y27 { color: var(--lead); animation-duration: 6s; animation-delay: 1.6s; }
+.y26 .shout { transform: translateX(-50%); } .y27 .shout { transform: translateX(-50%); bottom: calc(100% + 34px); }
+@keyframes across { from { transform: translateX(-260px); } to { transform: translateX(calc(100vw + 200px)); } }
+@keyframes bob { to { transform: translateY(-7px); } }
+@keyframes stride { from { transform: rotate(38deg); } to { transform: rotate(-42deg); } }
+
+html[data-still] :is(.bulb, .lanelight, .gift) { animation: none; }
+@media (prefers-reduced-motion: reduce) { html[data-season] :is(.bulb, .lanelight, .gift) { animation: none; } }
+@media (max-width: 899px) {
+  html[data-season] :is(.hero, .plain > .nav, .deskhead) { padding-top: 44px; }
+  .cheer { font-size: 17px; }
+  .lights svg { width: 52px; height: 31px; }
+  .dash { zoom: .8; }
+  /* On a phone the corner is where the times are, so the present sits up by the logo instead. */
+  .giftbox { position: absolute; top: 40px; right: 14px; bottom: auto; flex-direction: column-reverse; }
+  .gift { width: 54px; height: 54px; }
+  html[data-season] .foot { padding-bottom: 32px; }
+}

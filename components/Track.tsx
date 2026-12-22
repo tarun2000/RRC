@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar, initials } from "./Avatar";
+import { Hat } from "./Festive";
 import { Crown } from "./Crown";
 import { fmtDuration, ordinal } from "@/lib/challenges";
+import type { Season } from "@/lib/season";
 import type { BoardRow } from "@/lib/data";
 
 const LANES = 8;
@@ -11,7 +13,7 @@ const ROW = 66;
 const START_X = 488;
 const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export function Track({ rows, winners, crown, chase, children }: { rows: BoardRow[]; chase: boolean; winners: string[]; crown: string; children: ReactNode }) {
+export function Track({ rows, winners, crown, chase, season, children }: { season: Season | null; rows: BoardRow[]; chase: boolean; winners: string[]; crown: string; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
   const hero = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; top: number } | null>(null);
@@ -45,14 +47,14 @@ export function Track({ rows, winners, crown, chase, children }: { rows: BoardRo
   const label = (r: BoardRow) => (winners.includes(r.id) ? crown : undefined);
   const onTrack = rows.slice(0, LANES);
   const pack = rows.slice(LANES);
-  const pics = rows.some((r) => r.photo) || undefined; // no column at all until someone has a picture
+  const pics = !!season || rows.some((r) => r.photo) || undefined; // no column at all until someone has a picture
   const wide = !!size && size.w >= 900;
 
   return (
     <>
       <div className="stage" data-pics={pics} ref={stage}>
         {size && wide && (
-          <Oval {...size} rows={onTrack} lead={longest} t={t} hover={hover} />
+          <Oval {...size} rows={onTrack} lead={longest} t={t} hover={hover} season={season} />
         )}
         <div className="hero" ref={hero}>{children}</div>
         <ol className="lanes">
@@ -71,10 +73,10 @@ export function Track({ rows, winners, crown, chase, children }: { rows: BoardRo
           })}
         </ol>
       </div>
-      {pack.length > 0 && (
+      {(pack.length > 0 || season) && (
         <section className="pack" data-pics={pics}>
           <h2>Off the track</h2>
-          <ol>{pack.map((r) => <li key={r.id} data-unpaid={!r.paid || undefined}><Row r={r} gap={gapText(rows, r, chase)} crown={label(r)} /></li>)}</ol>
+          <ol>{pack.map((r) => <li key={r.id} data-unpaid={!r.paid || undefined}><Row r={r} gap={gapText(rows, r, chase)} crown={label(r)} /></li>)}{season && <Guest season={season} />}</ol>
         </section>
       )}
     </>
@@ -96,7 +98,7 @@ function Row({ r, gap, crown }: { r: BoardRow; gap: string; crown?: string }) {
   return (
     <Link href={`/athlete/${r.id}`} className="row">
       <span className="lane-no">{r.rank}</span>
-      <Avatar name={r.name} photo={r.photo} />
+      <span className="hatted"><Avatar name={r.name} photo={r.photo} /><Hat /></span>
       <span className="who">
         <b><span>{r.name}</span>{crown && <Crown label={crown} />}</b>
         <small>{r.wonWeek ? `Won week ${r.wonWeek}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : !r.paid ? `${r.entered ? "Fee pending" : "Not entered"}${r.seconds ? `, would be ${ordinal(r.wouldBe)}` : ""}` : r.count ? `${r.count} ${r.count === 1 ? "activity" : "activities"}` : "Nothing logged"}</small>
@@ -109,7 +111,25 @@ function Row({ r, gap, crown }: { r: BoardRow; gap: string; crown?: string }) {
   );
 }
 
-function Oval({ w, top, rows, lead, t, hover }: {
+/** Not in the database and not in the running. */
+function Guest({ season }: { season: Season }) {
+  const [name, note, time, gap] = season === "christmas"
+    ? ["Santa Claus", "Sleigh rides aren’t a sport here", "24:00:00", "One night only"]
+    : ["Your resolution", "Says it starts on Monday", "0:00:00", "Still stretching"];
+  return (
+    <li className="guest" data-unpaid>
+      <div className="row">
+        <span className="lane-no" />
+        <span className="hatted"><Avatar name={name} photo={null} /><Hat /></span>
+        <span className="who"><b><span>{name}</span></b><small>{note}</small></span>
+        <span className="time"><b>{time}</b><small>{gap}</small></span>
+      </div>
+    </li>
+  );
+}
+
+function Oval({ w, top, rows, lead, t, hover, season }: {
+  season: Season | null;
   w: number; top: number; rows: BoardRow[]; lead: number; t: number; hover: string | null;
 }) {
   const r0 = 110;
@@ -117,6 +137,16 @@ function Oval({ w, top, rows, lead, t, hover }: {
   const cy = top - r0;
   const line = (r: number, from = 0) => `M${from} ${cy + r}H${cx}A${r} ${r} 0 0 0 ${cx + r} ${cy}V-20`;
   const outer = r0 + LANES * ROW;
+  /** Fairy lights along a lane line, about every 58px. */
+  const bulbs = (r: number) => {
+    const straight = cx - START_X, bend = (Math.PI / 2) * r, out: [number, number][] = [];
+    for (let m = 30; m < straight + bend + cy; m += 58) {
+      if (m <= straight) out.push([START_X + m, cy + r]);
+      else if (m <= straight + bend) out.push([cx + r * Math.sin((m - straight) / r), cy + r * Math.cos((m - straight) / r)]);
+      else out.push([cx + r, cy - (m - straight - bend)]);
+    }
+    return out;
+  };
   // Everyone is measured on the same scale: the leader nearly fills the inside lane.
   const reach = (cx - START_X + (Math.PI / 2) * (r0 + ROW / 2) + cy) * 0.84;
 
@@ -144,10 +174,12 @@ function Oval({ w, top, rows, lead, t, hover }: {
             {row.photo
               ? <image href={`/photo/${row.photo}`} x={x - 17} y={y - 17} width={34} height={34} preserveAspectRatio="xMidYMid slice" />
               : <text x={x} y={y} dy=".36em">{initials(row.name)}</text>}
+            {season && <Hat x={x - 5} y={y - 32} width={27} height={22} />}
           </g>
         );
       })}
       {Array.from({ length: LANES + 1 }, (_, i) => <path key={i} className="line" d={line(r0 + i * ROW)} />)}
+      {season && [r0, outer].map((r) => bulbs(r).map(([x, y], i) => <circle key={`${r}-${i}`} className={`lanelight k${i % 5}`} cx={x} cy={y} r={5} />))}
     </svg>
   );
 }
